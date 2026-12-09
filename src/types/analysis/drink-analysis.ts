@@ -38,6 +38,7 @@ export interface DrinkAnalysis {
     food_pairings: string[]
     glassware: string | null
     serving_temp_c: { min: number | null; max: number | null }
+    drinking_window?: { start_year: number | null; peak_year: number | null; end_year: number | null }
   }
   meta: {
     confidence: number
