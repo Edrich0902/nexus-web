@@ -58,6 +58,45 @@ const servingLine = computed(() => {
   else if (t?.max != null) parts.push(`up to ${t.max}°C`)
   return parts.length ? parts.join(' · ') : null
 })
+
+const drinkingWindow = computed(() => {
+  const dw = props.analysis?.narrative.drinking_window
+  if (!dw) return null
+  const start = dw.start_year
+  const peak = dw.peak_year
+  const end = dw.end_year
+  if (start == null && peak == null && end == null) return null
+
+  const s = start ?? (peak != null ? peak - 2 : end! - 4)
+  const e = end ?? (peak != null ? peak + 3 : s + 5)
+  const p = peak ?? Math.round((s + e) / 2)
+  const minY = Math.min(s, p, e)
+  const maxY = Math.max(s, p, e, minY + 1)
+
+  const xFor = (y: number) => 20 + ((y - minY) / (maxY - minY)) * 280
+  const sx = xFor(s)
+  const px = xFor(p)
+  const ex = xFor(e)
+  const nowYear = new Date().getFullYear()
+  const nowClamped = Math.min(maxY, Math.max(minY, nowYear))
+  const nx = xFor(nowClamped)
+
+  const status =
+    nowYear < s
+      ? 'Hold'
+      : nowYear > e
+        ? 'Past peak'
+        : Math.abs(nowYear - p) <= 1
+          ? 'At peak'
+          : nowYear < p
+            ? 'Approaching peak'
+            : 'Drink soon'
+
+  const path = `M ${sx} 72 C ${(sx + px) / 2} 72, ${(sx + px) / 2} 18, ${px} 18 C ${(px + ex) / 2} 18, ${(px + ex) / 2} 72, ${ex} 72`
+  const area = `${path} L ${ex} 72 L ${sx} 72 Z`
+
+  return { s, p, e, sx, px, ex, nx, nowYear, status, path, area }
+})
 </script>
 
 <template>
@@ -152,6 +191,43 @@ const servingLine = computed(() => {
         <span class="nx-label">Serve</span>
         {{ servingLine }}
       </p>
+
+      <div v-if="drinkingWindow" class="window-card">
+        <div class="window-head">
+          <span class="nx-label">Drinking window</span>
+          <span class="window-status">{{ drinkingWindow.status }} · {{ drinkingWindow.s }}–{{ drinkingWindow.e }}</span>
+        </div>
+        <svg class="window-svg" viewBox="0 0 320 94" role="img" :aria-label="`Drinking window ${drinkingWindow.s} to ${drinkingWindow.e}, peak ${drinkingWindow.p}`">
+          <defs>
+            <linearGradient id="dw-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--acc)" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="var(--acc)" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <line x1="16" y1="72" x2="304" y2="72" stroke="var(--line-strong)" stroke-width="1" />
+          <path :d="drinkingWindow.area" fill="url(#dw-fill)" />
+          <path :d="drinkingWindow.path" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linecap="round" />
+          <line
+            :x1="drinkingWindow.nx"
+            y1="14"
+            :x2="drinkingWindow.nx"
+            y2="72"
+            stroke="var(--ink-3)"
+            stroke-width="1"
+            stroke-dasharray="3 3"
+          />
+          <circle :cx="drinkingWindow.px" cy="18" r="4.5" fill="var(--acc)" />
+          <text :x="drinkingWindow.px" y="11" text-anchor="middle" fill="var(--acc)" font-size="9.5" font-family="var(--font-mono)">
+            Peak {{ drinkingWindow.p }}
+          </text>
+          <text :x="drinkingWindow.sx" y="86" text-anchor="start" fill="var(--ink-3)" font-size="9.5" font-family="var(--font-mono)">
+            {{ drinkingWindow.s }}
+          </text>
+          <text :x="drinkingWindow.ex" y="86" text-anchor="end" fill="var(--ink-3)" font-size="9.5" font-family="var(--font-mono)">
+            {{ drinkingWindow.e }}
+          </text>
+        </svg>
+      </div>
     </div>
   </section>
 </template>
@@ -235,6 +311,34 @@ h4 {
 
 .serve .nx-label {
   margin-right: 10px;
+}
+
+.window-card {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.window-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.window-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--acc);
+}
+
+.window-svg {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  display: block;
 }
 
 @media (max-width: 640px) {
