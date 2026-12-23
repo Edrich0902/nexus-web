@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import IndexTemplate from '@design/templates/IndexTemplate.vue'
 import NxStage from '@design/components/NxStage.vue'
@@ -35,6 +35,33 @@ const label = computed(() => SPORT_LABELS[slug.value] ?? slug.value)
 watch(slug, (s) => void sports.loadSport(s), { immediate: true })
 
 const overview = computed(() => (sports.overview?.sport === slug.value ? sports.overview : null))
+
+const hasLive = computed(() => {
+  const o = overview.value
+  if (!o) return false
+  return [...o.upcoming, ...o.recent].some((e) => e.is_live)
+})
+
+let liveTimer: ReturnType<typeof setInterval> | null = null
+function stopLivePoll(): void {
+  if (liveTimer) {
+    clearInterval(liveTimer)
+    liveTimer = null
+  }
+}
+
+watch(hasLive, (live) => {
+  stopLivePoll()
+  if (live) {
+    liveTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void sports.loadSport(slug.value)
+      }
+    }, 60_000)
+  }
+})
+
+onBeforeUnmount(stopLivePoll)
 
 const state = computed<ViewState>(() => {
   if (!overview.value) return sports.overviewLoading ? 'loading' : 'error'

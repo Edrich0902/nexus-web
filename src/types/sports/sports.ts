@@ -28,6 +28,8 @@ export interface SportsEventSummary {
   event_date: string | null
   starts_at: string | null
   status: string | null
+  is_live?: boolean
+  live_clock?: string | null
   home_team: string | null
   away_team: string | null
   home_badge_url?: string | null
