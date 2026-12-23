@@ -17,23 +17,50 @@ const emit = defineEmits<{
 type SlideKind =
   | 'intro'
   | 'listening'
+  | 'streak'
   | 'binge'
   | 'clock'
+  | 'afterdark'
   | 'rhythm'
   | 'vibe'
   | 'genre'
   | 'archetype'
+  | 'loyalty'
   | 'tracks'
   | 'artists'
   | 'facts'
   | 'code'
+  | 'languages'
   | 'telemetry'
+  | 'f1_gp'
   | 'sports'
   | 'cellar'
   | 'nexus'
   | 'finale'
 
-type SlideTheme = 'cover' | 'acid' | 'brutal' | 'blueprint' | 'paper' | 'coral' | 'chrome' | 'card' | 'chart' | 'polaroid' | 'swiss' | 'terminal' | 'pitwall' | 'stadium' | 'scrapbook' | 'index' | 'holo'
+type SlideTheme =
+  | 'cover'
+  | 'acid'
+  | 'emerald'
+  | 'brutal'
+  | 'blueprint'
+  | 'twilight'
+  | 'paper'
+  | 'coral'
+  | 'chrome'
+  | 'card'
+  | 'dial'
+  | 'chart'
+  | 'polaroid'
+  | 'swiss'
+  | 'terminal'
+  | 'stack'
+  | 'pitwall'
+  | 'checkered'
+  | 'stadium'
+  | 'scrapbook'
+  | 'index'
+  | 'holo'
 
 interface Slide {
   kind: SlideKind
@@ -56,6 +83,7 @@ const countFactor = ref(0)
 const copied = ref(false)
 const hoveredHour = ref<number | null>(null)
 const posterTilt = ref({ x: 0, y: 0 })
+const posterGlare = ref({ x: 50, y: 50 })
 const holding = ref(false)
 const showHint = ref(true)
 
@@ -103,10 +131,12 @@ function onPosterMove(e: MouseEvent): void {
   const px = (e.clientX - r.left) / r.width - 0.5
   const py = (e.clientY - r.top) / r.height - 0.5
   posterTilt.value = { x: -py * 12, y: px * 12 }
+  posterGlare.value = { x: Math.round((px + 0.5) * 100), y: Math.round((py + 0.5) * 100) }
 }
 
 function resetPosterTilt(): void {
   posterTilt.value = { x: 0, y: 0 }
+  posterGlare.value = { x: 50, y: 50 }
 }
 
 const confettiParticles = Array.from({ length: 28 }, (_, i) => {
@@ -168,6 +198,19 @@ const slides = computed<Slide[]>(() => {
       durationMs: 11400,
     },
   ]
+  if ((s.value.insights?.listening.longest_streak_days ?? 0) > 0) {
+    list.push({
+      kind: 'streak',
+      theme: 'emerald',
+      bg: 'linear-gradient(150deg, #022c22 0%, #065f46 58%, #042f2e 100%)',
+      fg: '#ecfdf5',
+      muted: 'rgba(236,253,245,0.74)',
+      accent: '#6ee7b7',
+      eyebrow: 'Streak',
+      beats: 1,
+      durationMs: 7400,
+    })
+  }
   if (s.value.insights?.listening.binge_day || s.value.insights?.listening.most_replayed_in_day) {
     list.push({
       kind: 'binge',
@@ -177,8 +220,8 @@ const slides = computed<Slide[]>(() => {
       muted: 'rgba(245,245,239,0.74)',
       accent: '#ff6b35',
       eyebrow: 'Binge record',
-      beats: 3,
-      durationMs: 11400,
+      beats: 2,
+      durationMs: 9200,
     })
   }
   if (listening.value.hours?.some((h) => h > 0)) {
@@ -192,6 +235,17 @@ const slides = computed<Slide[]>(() => {
       eyebrow: 'Your clock',
       beats: 2,
       durationMs: 9000,
+    })
+    list.push({
+      kind: 'afterdark',
+      theme: 'twilight',
+      bg: 'linear-gradient(90deg, #0c1445 0%, #1e1b4b 48%, #78350f 52%, #b45309 100%)',
+      fg: '#fefce8',
+      muted: 'rgba(254,252,232,0.78)',
+      accent: '#fde047',
+      eyebrow: 'Night vs day',
+      beats: 1,
+      durationMs: 7600,
     })
   }
   if (listening.value.days?.some((d) => d.minutes > 0)) {
@@ -247,6 +301,19 @@ const slides = computed<Slide[]>(() => {
       backdrop: topArtist.value?.image_url,
     })
   }
+  if ((listening.value.repeat_rate ?? 0) > 0 || (listening.value.loyalty_percent ?? 0) > 0) {
+    list.push({
+      kind: 'loyalty',
+      theme: 'dial',
+      bg: 'linear-gradient(145deg, #1f0a24 0%, #4c1d95 58%, #0f172a 100%)',
+      fg: '#faf5ff',
+      muted: 'rgba(250,245,255,0.76)',
+      accent: '#c084fc',
+      eyebrow: 'Obsession meter',
+      beats: 1,
+      durationMs: 7400,
+    })
+  }
   if (topTracks.value.length) {
     list.push({
       kind: 'tracks',
@@ -299,6 +366,19 @@ const slides = computed<Slide[]>(() => {
       beats: 2,
       durationMs: 9200,
     })
+    if (s.value.insights.github.top_languages.length) {
+      list.push({
+        kind: 'languages',
+        theme: 'stack',
+        bg: '#0e172a',
+        fg: '#f8fafc',
+        muted: 'rgba(248,250,252,0.7)',
+        accent: '#38bdf8',
+        eyebrow: 'Tech stack',
+        beats: 1,
+        durationMs: 7400,
+      })
+    }
   }
   if (s.value.insights?.f1 && s.value.insights.f1.laps_synced > 0) {
     list.push({
@@ -313,7 +393,20 @@ const slides = computed<Slide[]>(() => {
       durationMs: 9000,
     })
   }
-  if (s.value.sports.highlights.length || s.value.f1) {
+  if (s.value.f1) {
+    list.push({
+      kind: 'f1_gp',
+      theme: 'checkered',
+      bg: 'linear-gradient(145deg, #18181b 0%, #27272a 60%, #7f1d1d 100%)',
+      fg: '#fafafa',
+      muted: 'rgba(250,250,250,0.74)',
+      accent: '#f87171',
+      eyebrow: 'Featured GP',
+      beats: 1,
+      durationMs: 7400,
+    })
+  }
+  if (s.value.sports.count > 0 || featuredShootout.value) {
     list.push({
       kind: 'sports',
       theme: 'stadium',
@@ -322,8 +415,8 @@ const slides = computed<Slide[]>(() => {
       muted: 'rgba(242,251,247,0.72)',
       accent: '#34d399',
       eyebrow: 'Matchday desk',
-      beats: 2,
-      durationMs: 10200,
+      beats: 1,
+      durationMs: 8400,
     })
   }
   if (s.value.cellar.items.length || s.value.library.items.length || s.value.github.repos.length) {
@@ -377,7 +470,9 @@ const animatedContribs = computed(() => Math.round((s.value.insights?.github.con
 const maxArtistPlays = computed(() => Math.max(1, ...topArtists.value.map((a) => a.plays)))
 const maxDayMinutes = computed(() => Math.max(1, ...(listening.value.days ?? []).map((x) => x.minutes)))
 const featuredShootout = computed(() => s.value.insights?.sports.highest_scoring ?? null)
-const sportsHighlights = computed(() => s.value.sports.highlights.slice(0, 4))
+const maxLangCount = computed(() => Math.max(1, ...(s.value.insights?.github.top_languages ?? []).map((l) => l.count)))
+const nightShare = computed(() => Math.min(100, Math.max(0, listening.value.night_share ?? 0)))
+const dayShare = computed(() => 100 - nightShare.value)
 
 const bpmPulseSec = computed(() => {
   const bpm = listening.value.vibe?.tempo
@@ -693,20 +788,25 @@ onBeforeUnmount(() => {
               </Transition>
             </div>
 
+            <!-- STREAK: DEDICATED UNSTOPPABLE STRIP -->
+            <div v-else-if="activeSlide.kind === 'streak' && s.insights?.listening" key="streak" class="slide wide center">
+              <p class="kicker fly-1">Unstoppable run</p>
+              <div class="mega zoom-in">{{ s.insights.listening.longest_streak_days }} days</div>
+              <p class="lead fly-2">straight without missing a single play.</p>
+              <div class="streak-strip">
+                <i v-for="n in Math.min(28, s.insights.listening.longest_streak_days)" :key="n" :style="{ '--i': n }" />
+              </div>
+            </div>
+
             <!-- BINGE: BRUTALIST SLANTED POSTER CARD -->
             <div v-else-if="activeSlide.kind === 'binge' && s.insights?.listening" key="binge" class="slide center">
               <Transition name="flip-beat" mode="out-in">
-                <div v-if="beat === 0" key="b0" class="brutal-card">
-                  <span class="brutal-tag">Streak Record</span>
-                  <div class="mega">{{ s.insights.listening.longest_streak_days }}d</div>
-                  <p class="lead">consecutive days hitting play without breaking the chain.</p>
-                </div>
-                <div v-else-if="beat === 1 && s.insights.listening.binge_day" key="b1" class="brutal-card alt">
+                <div v-if="beat === 0 && s.insights.listening.binge_day" key="b0" class="brutal-card alt">
                   <span class="brutal-tag">Peak Binge Day</span>
                   <div class="mega">{{ s.insights.listening.binge_day.plays }}×</div>
                   <p class="lead">tracks queued on <b>{{ s.insights.listening.binge_day.date }}</b>.</p>
                 </div>
-                <div v-else-if="s.insights.listening.most_replayed_in_day" key="b2" class="brutal-card">
+                <div v-else-if="s.insights.listening.most_replayed_in_day" key="b1" class="brutal-card">
                   <span class="brutal-tag">Single-Day Obsession</span>
                   <div class="mega">{{ s.insights.listening.most_replayed_in_day.plays }}×</div>
                   <p class="lead"><b>{{ s.insights.listening.most_replayed_in_day.track }}</b> on {{ s.insights.listening.most_replayed_in_day.date }}.</p>
@@ -745,6 +845,29 @@ onBeforeUnmount(() => {
               <div class="story-clock-axis">
                 <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
               </div>
+            </div>
+
+            <!-- AFTER DARK: SPLIT DAY VS NIGHT -->
+            <div v-else-if="activeSlide.kind === 'afterdark'" key="afterdark" class="slide wide">
+              <div class="split-duel">
+                <div class="duel-side night">
+                  <span class="duel-tag">After Dark</span>
+                  <b>{{ nightShare }}%</b>
+                  <p>22:00 – 05:00</p>
+                </div>
+                <div class="duel-side day">
+                  <span class="duel-tag">Daylight</span>
+                  <b>{{ dayShare }}%</b>
+                  <p>05:00 – 22:00</p>
+                </div>
+              </div>
+              <div class="duel-bar">
+                <i class="night" :style="{ width: `${nightShare}%` }" />
+                <i class="day" :style="{ width: `${dayShare}%` }" />
+              </div>
+              <p class="lead center-text">
+                {{ nightShare >= 35 ? 'Certified night owl rotation.' : 'Most of your soundtrack runs in daylight.' }}
+              </p>
             </div>
 
             <!-- RHYTHM: WARM PAPER EDITORIAL -->
@@ -845,6 +968,22 @@ onBeforeUnmount(() => {
                   <span v-if="listening.top_genre" class="tc-chip">{{ listening.top_genre }}</span>
                 </div>
               </Transition>
+            </div>
+
+            <!-- LOYALTY: OBSESSION DIALS -->
+            <div v-else-if="activeSlide.kind === 'loyalty'" key="loyalty" class="slide wide center">
+              <p class="kicker fly-1">Obsession meter</p>
+              <h3 class="slide-title fly-2">How deep did you loop?</h3>
+              <div class="dial-row">
+                <div class="dial-card" :style="{ '--pct': `${listening.repeat_rate ?? 0}%` }">
+                  <div class="dial-ring"><b>{{ listening.repeat_rate ?? 0 }}%</b></div>
+                  <span>Repeat rate</span>
+                </div>
+                <div class="dial-card" :style="{ '--pct': `${listening.loyalty_percent ?? 0}%` }">
+                  <div class="dial-ring"><b>{{ listening.loyalty_percent ?? 0 }}%</b></div>
+                  <span>#1 artist share</span>
+                </div>
+              </div>
             </div>
 
             <!-- TOP TRACKS: ASYMMETRIC MAGAZINE CHART -->
@@ -950,6 +1089,21 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <!-- TECH STACK: LANGUAGES -->
+            <div v-else-if="activeSlide.kind === 'languages' && s.insights?.github" key="languages" class="slide wide">
+              <p class="kicker">Code DNA</p>
+              <h3 class="slide-title">Built across your stack.</h3>
+              <div class="stack-bars">
+                <div v-for="(l, i) in s.insights.github.top_languages" :key="l.language" class="stack-row" :style="{ '--i': i }">
+                  <span class="st-name">{{ l.language }}</span>
+                  <div class="st-track">
+                    <i :style="{ '--w': `${Math.max(12, Math.round((l.count / maxLangCount) * 100))}%` }" />
+                  </div>
+                  <b>{{ l.count }}</b>
+                </div>
+              </div>
+            </div>
+
             <!-- F1 TELEMETRY: PIT WALL TIMING TOWER -->
             <div v-else-if="activeSlide.kind === 'telemetry' && s.insights?.f1" key="telemetry" class="slide wide pitwall-layout">
               <div class="pit-stripe" aria-hidden="true" />
@@ -970,42 +1124,30 @@ onBeforeUnmount(() => {
               </Transition>
             </div>
 
-            <!-- SPORTS: STADIUM TICKET + 2×2 SCOREBOARD GRID -->
+            <!-- FEATURED GRAND PRIX -->
+            <div v-else-if="activeSlide.kind === 'f1_gp' && s.f1" key="f1_gp" class="slide wide center">
+              <div class="checkered-bar" aria-hidden="true" />
+              <p class="kicker fly-1">Featured Grand Prix</p>
+              <h2 class="display fly-2">{{ s.f1.meeting_name }}</h2>
+              <p class="lead fly-3">{{ s.f1.circuit_short_name }} · {{ s.f1.country_name }}</p>
+              <span class="gp-pill">{{ s.f1.sessions_count }} sessions synced</span>
+            </div>
+
+            <!-- SPORTS: STADIUM TICKET ONLY (NO ARBITRARY SCOREBOARD LIST) -->
             <div v-else-if="activeSlide.kind === 'sports'" key="sports" class="slide wide">
-              <Transition name="flip-beat" mode="out-in">
-                <div v-if="beat === 0" key="sp0" class="stadium-hero">
-                  <div class="stadium-stat">
-                    <p class="kicker">Matchday chaos</p>
-                    <div class="mega">{{ (s.insights?.sports.total_points ?? 0).toLocaleString() }}</div>
-                    <p class="lead">points &amp; goals across <b>{{ s.sports.count }}</b> tracked fixtures.</p>
-                  </div>
-                  <div v-if="featuredShootout" class="match-ticket zoom-in">
-                    <span class="ticket-eyebrow">Highest-scoring shootout</span>
-                    <div class="ticket-score">{{ featuredShootout.score }}</div>
-                    <strong class="ticket-match">{{ featuredShootout.match }}</strong>
-                    <span class="ticket-meta">{{ featuredShootout.league || 'Tracked Fixture' }} · {{ featuredShootout.total }} total pts</span>
-                  </div>
+              <div class="stadium-hero">
+                <div class="stadium-stat">
+                  <p class="kicker">Matchday chaos</p>
+                  <div class="mega">{{ (s.insights?.sports.total_points ?? 0).toLocaleString() }}</div>
+                  <p class="lead">points &amp; goals across <b>{{ s.sports.count }}</b> tracked fixtures.</p>
                 </div>
-                <div v-else key="sp1" class="beat-block full">
-                  <p class="kicker">Scoreboard highlights</p>
-                  <div class="board-grid">
-                    <div v-for="(ev, i) in sportsHighlights" :key="ev.id" class="board-card" :style="{ '--i': i }">
-                      <span class="bc-league">{{ ev.league_name || ev.sport_slug }}</span>
-                      <div class="bc-match">
-                        <div class="bc-side">
-                          <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="bc-crest" />
-                          <span>{{ ev.home_team }}</span>
-                        </div>
-                        <div class="bc-score" :class="{ starred: ev.starred }">{{ ev.home_score }}–{{ ev.away_score }}</div>
-                        <div class="bc-side right">
-                          <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="bc-crest" />
-                          <span>{{ ev.away_team }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div v-if="featuredShootout" class="match-ticket zoom-in">
+                  <span class="ticket-eyebrow">Highest-scoring shootout</span>
+                  <div class="ticket-score">{{ featuredShootout.score }}</div>
+                  <strong class="ticket-match">{{ featuredShootout.match }}</strong>
+                  <span class="ticket-meta">{{ featuredShootout.league || 'Tracked Fixture' }} · {{ featuredShootout.total }} total pts</span>
                 </div>
-              </Transition>
+              </div>
             </div>
 
             <!-- CELLAR & LIBRARY: TACTILE SCRAPBOOK -->
@@ -1041,8 +1183,8 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- FINALE: HOLOGRAPHIC POSTER -->
-            <div v-else key="finale" class="slide center">
+            <!-- FINALE: COLLECTIBLE WRAPPED CARD -->
+            <div v-else key="finale" class="slide center wide">
               <div class="confetti-burst" aria-hidden="true">
                 <i
                   v-for="p in confettiParticles"
@@ -1051,24 +1193,53 @@ onBeforeUnmount(() => {
                 />
               </div>
               <div
-                class="poster zoom-in holo"
-                :style="{ transform: `perspective(900px) rotateX(${posterTilt.x}deg) rotateY(${posterTilt.y}deg)` }"
+                class="collector-card zoom-in"
+                :style="{
+                  transform: `perspective(1000px) rotateX(${posterTilt.x}deg) rotateY(${posterTilt.y}deg)`,
+                  '--gx': `${posterGlare.x}%`,
+                  '--gy': `${posterGlare.y}%`,
+                }"
                 @mousemove="onPosterMove"
                 @mouseleave="resetPosterTilt"
               >
-                <div class="poster-ribbon">{{ periodTitle }} · NEXUS WRAPPED</div>
-                <div class="poster-top">
-                  <img v-if="topTrack?.album_image_url" :src="topTrack.album_image_url" alt="" class="poster-art" />
-                  <div class="poster-head">
-                    <h3>Your Receipt</h3>
-                    <span>{{ listening.archetype?.name || 'All Modules' }}</span>
+                <div class="cc-banner">
+                  <span>{{ periodTitle }}</span>
+                  <span class="cc-seal">NEXUS WRAPPED</span>
+                </div>
+                <div class="cc-body">
+                  <div class="cc-visual">
+                    <img v-if="topTrack?.album_image_url" :src="topTrack.album_image_url" alt="" class="cc-cover" />
+                    <img v-if="topArtist?.image_url" :src="topArtist.image_url" alt="" class="cc-artist-badge" />
+                    <div class="cc-persona">
+                      <span>Persona</span>
+                      <strong>{{ listening.archetype?.name || 'The Explorer' }}</strong>
+                    </div>
+                  </div>
+                  <div class="cc-details">
+                    <div v-if="topTracks.length" class="cc-list">
+                      <span class="cc-subhead">Top Anthems</span>
+                      <div v-for="(t, i) in topTracks.slice(0, 3)" :key="`${t.name}-${i}`" class="cc-item">
+                        <b>{{ i + 1 }}</b>
+                        <span>{{ t.name }}</span>
+                        <small>{{ t.plays }}×</small>
+                      </div>
+                    </div>
+                    <div class="cc-chips">
+                      <span v-if="topArtist">#1 {{ topArtist.name }}</span>
+                      <span v-if="listening.top_genre">{{ listening.top_genre }}</span>
+                    </div>
                   </div>
                 </div>
-                <div class="poster-stats">
+                <div class="cc-stats">
                   <div><b>{{ formatDuration(listening.minutes) }}</b><span>listened</span></div>
+                  <div><b>{{ listening.plays.toLocaleString() }}</b><span>plays</span></div>
                   <div><b>{{ (s.insights?.f1.laps_synced ?? 0).toLocaleString() }}</b><span>F1 laps</span></div>
                   <div><b>{{ s.insights?.github.contributions ?? 0 }}</b><span>pushes</span></div>
-                  <div><b>{{ s.insights?.sports.total_points ?? 0 }}</b><span>pts scored</span></div>
+                  <div><b>{{ s.insights?.sports.total_points ?? 0 }}</b><span>pts</span></div>
+                </div>
+                <div class="cc-foot">
+                  <div class="cc-barcode" aria-hidden="true" />
+                  <span>{{ digest.label }} · PERSONAL EDITION</span>
                 </div>
               </div>
               <div class="finale-actions">
@@ -1367,26 +1538,6 @@ onBeforeUnmount(() => {
 .ticket-match { font-family: 'Instrument Serif', Georgia, serif; font-size: 28px; line-height: 1.05; }
 .ticket-meta { font-size: 12px; font-weight: 700; opacity: 0.68; }
 
-.board-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.board-card {
-  padding: 18px 20px;
-  border-radius: 18px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  border-left: 5px solid var(--story-acc);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  animation: flyUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i) * 70ms);
-}
-.bc-league { font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--story-acc); }
-.bc-match { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
-.bc-side { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; font-size: 12.5px; font-weight: 700; }
-.bc-crest { width: 34px; height: 34px; object-fit: contain; }
-.bc-score { padding: 7px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.5); font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 900; white-space: nowrap; }
-.bc-score.starred { color: var(--story-acc); }
-
 /* Scrapbook (Cellar & Library) */
 .scrap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 16px; }
 .scrap-card { padding: 10px 10px 14px; background: #fbf7f2; color: #1a1410; border-radius: 4px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42); transform: rotate(var(--rot)); display: flex; flex-direction: column; gap: 6px; animation: stickerPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i) * 65ms); }
@@ -1402,17 +1553,84 @@ onBeforeUnmount(() => {
 .ledger-row span { font-size: 12px; color: var(--story-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px; }
 .ledger-row b { font-family: 'JetBrains Mono', monospace; font-size: clamp(28px, 5vw, 52px); font-weight: 900; color: var(--story-acc); }
 
-/* Finale Poster */
-.poster { width: min(440px, 100%); padding: 0 0 24px; border-radius: 26px; background: linear-gradient(155deg, #0c1b15, #141028); border: 2px solid var(--story-acc); backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 20px; text-align: left; overflow: hidden; }
-.poster-ribbon { padding: 10px 24px; background: var(--story-acc); color: #081207; font-size: 11px; font-weight: 900; letter-spacing: 0.14em; }
-.poster-top { display: flex; align-items: center; gap: 14px; padding: 0 24px; }
-.poster-art { width: 68px; height: 68px; border-radius: 14px; object-fit: cover; }
-.poster-head h3 { margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-size: 36px; font-weight: 400; line-height: 1; }
-.poster-head span { font-size: 12px; color: var(--story-acc); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
-.poster-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 0 24px; }
-.poster-stats div { display: flex; flex-direction: column; }
-.poster-stats b { font-size: 30px; font-weight: 900; color: var(--story-acc); }
-.poster-stats span { font-size: 11px; color: rgba(255, 255, 255, 0.68); text-transform: uppercase; letter-spacing: 0.08em; }
+/* New slides: Streak, AfterDark, Loyalty, Languages, Featured GP */
+.streak-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 560px; margin-top: 8px; }
+.streak-strip i { width: 24px; height: 24px; border-radius: 6px; background: var(--story-acc); box-shadow: 0 0 14px rgba(110, 231, 183, 0.45); animation: stickerPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--i) * 32ms); }
+
+.split-duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.duel-side { padding: 36px 24px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px); }
+.duel-side b { font-size: clamp(52px, 9vw, 96px); font-weight: 900; line-height: 0.95; }
+.duel-side.night b { color: #a5b4fc; }
+.duel-side.day b { color: #fde047; }
+.duel-side p { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; opacity: 0.78; }
+.duel-tag { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.16em; }
+.duel-bar { display: flex; height: 18px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+.duel-bar i.night { background: #818cf8; }
+.duel-bar i.day { background: #facc15; }
+.center-text { text-align: center; margin: 0 auto; }
+
+.dial-row { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(20px, 5vw, 56px); margin-top: 8px; }
+.dial-card { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.dial-card span { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.14em; color: var(--story-muted); }
+.dial-ring { width: 196px; height: 196px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--story-acc) var(--pct), rgba(255, 255, 255, 0.12) 0); position: relative; box-shadow: 0 0 50px rgba(192, 132, 252, 0.32); }
+.dial-ring::before { content: ''; position: absolute; inset: 16px; border-radius: 50%; background: #1c1030; }
+.dial-ring b { position: relative; z-index: 1; font-size: 46px; font-weight: 900; }
+
+.stack-bars { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+.stack-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) 52px; align-items: center; gap: 14px; animation: flyUp 0.45s ease both; animation-delay: calc(var(--i) * 70ms); }
+.st-name { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 15px; }
+.st-track { height: 26px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.st-track i { display: block; height: 100%; width: var(--w); background: linear-gradient(90deg, #38bdf8, #818cf8); animation: growW 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stack-row b { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 18px; color: var(--story-acc); }
+
+.checkered-bar { width: min(520px, 100%); height: 18px; border-radius: 4px; background-image: linear-gradient(45deg, #fff 25%, transparent 25%), linear-gradient(-45deg, #fff 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #fff 75%), linear-gradient(-45deg, transparent 75%, #fff 75%); background-size: 18px 18px; background-position: 0 0, 0 9px, 9px -9px, -9px 0; opacity: 0.9; }
+.gp-pill { padding: 8px 18px; border-radius: 999px; background: #ef4444; color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Collectible Finale Card */
+.collector-card {
+  position: relative;
+  z-index: 2;
+  width: min(680px, 100%);
+  border-radius: 26px;
+  background: linear-gradient(155deg, #0b1914 0%, #131126 60%, #1f140d 100%);
+  border: 2px solid color-mix(in srgb, var(--story-acc) 75%, #fff);
+  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.65), 0 0 60px rgba(184, 255, 61, 0.16);
+  overflow: hidden;
+  text-align: left;
+  transition: transform 0.12s ease-out;
+}
+.collector-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.16), transparent 48%);
+  pointer-events: none;
+  z-index: 3;
+}
+.cc-banner { display: flex; justify-content: space-between; align-items: center; padding: 11px 22px; background: var(--story-acc); color: #071206; font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; }
+.cc-seal { padding: 3px 9px; border-radius: 999px; background: #071206; color: var(--story-acc); }
+.cc-body { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 20px; padding: 22px; align-items: center; }
+.cc-visual { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.cc-cover { width: 100%; aspect-ratio: 1; border-radius: 16px; object-fit: cover; box-shadow: 0 18px 36px rgba(0, 0, 0, 0.5); }
+.cc-artist-badge { position: absolute; right: -10px; top: -10px; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid var(--story-acc); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
+.cc-persona { display: flex; flex-direction: column; }
+.cc-persona span { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--story-acc); }
+.cc-persona strong { font-family: 'Instrument Serif', Georgia, serif; font-size: 28px; line-height: 1; font-weight: 400; }
+.cc-details { display: flex; flex-direction: column; gap: 14px; }
+.cc-subhead { font-size: 10.5px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: var(--story-muted); }
+.cc-list { display: flex; flex-direction: column; gap: 8px; }
+.cc-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
+.cc-item b { font-family: 'JetBrains Mono', monospace; color: var(--story-acc); font-size: 12px; }
+.cc-item span { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-item small { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; opacity: 0.72; }
+.cc-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.cc-chips span { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); font-size: 11.5px; font-weight: 700; }
+.cc-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 14px 22px; background: rgba(0, 0, 0, 0.3); border-top: 1px solid rgba(255, 255, 255, 0.1); border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.cc-stats div { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cc-stats b { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 900; color: var(--story-acc); }
+.cc-stats span { font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--story-muted); }
+.cc-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 22px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--story-muted); }
+.cc-barcode { width: 120px; height: 22px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.75) 0 2px, transparent 2px 5px, rgba(255, 255, 255, 0.5) 5px 6px, transparent 6px 9px); }
 .finale-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
 /* Unit Ticker */
@@ -1471,9 +1689,11 @@ onBeforeUnmount(() => {
 .flip-beat-leave-to { opacity: 0; transform: translateY(-24px) scale(1.06); }
 
 @media (max-width: 760px) {
-  .cover-layout, .split-layout, .stadium-hero, .term-split, .hero-track { grid-template-columns: 1fr; text-align: center; }
+  .cover-layout, .split-layout, .stadium-hero, .term-split, .hero-track, .split-duel, .cc-body { grid-template-columns: 1fr; text-align: center; }
   .cover-copy { align-items: center; text-align: center; }
-  .chart-grid, .board-grid, .swiss-grid { grid-template-columns: 1fr; }
+  .chart-grid, .swiss-grid { grid-template-columns: 1fr; }
+  .cc-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cc-artist-badge { right: 8px; top: 8px; }
   .story-foot .hint { display: none; }
 }
 </style>
