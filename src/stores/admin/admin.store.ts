@@ -127,7 +127,7 @@ export const useAdminStore = defineStore('admin', () => {
     selectedFailedJobLoading.value = false
   }
 
-  async function retryFailed(uuid: string): Promise<void> {
+  async function retryFailed(uuid: string): Promise<boolean> {
     actionPending.value = true
     try {
       await adminService.retryFailedJob(uuid)
@@ -138,6 +138,7 @@ export const useAdminStore = defineStore('admin', () => {
         life: 2500,
       })
       await refreshAll()
+      return true
     } catch (error) {
       toast.add({
         severity: 'error',
@@ -145,12 +146,13 @@ export const useAdminStore = defineStore('admin', () => {
         detail: extractApiErrorMessage(error, 'Retry failed.'),
         life: 4000,
       })
+      return false
     } finally {
       actionPending.value = false
     }
   }
 
-  async function forgetFailed(uuid: string): Promise<void> {
+  async function forgetFailed(uuid: string): Promise<boolean> {
     actionPending.value = true
     try {
       await adminService.forgetFailedJob(uuid)
@@ -161,6 +163,7 @@ export const useAdminStore = defineStore('admin', () => {
         life: 2500,
       })
       await refreshAll()
+      return true
     } catch (error) {
       toast.add({
         severity: 'error',
@@ -168,6 +171,7 @@ export const useAdminStore = defineStore('admin', () => {
         detail: extractApiErrorMessage(error, 'Forget failed.'),
         life: 4000,
       })
+      return false
     } finally {
       actionPending.value = false
     }

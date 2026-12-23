@@ -17,26 +17,31 @@ import { diskUsed, formatBytes, formatUptime, memoryUsed, share, shortClass } fr
 
 const admin = useAdminStore()
 const inspectOpen = ref(false)
+const inspectUuid = ref<string | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
 function openInspect(uuid: string): void {
+  inspectUuid.value = uuid
   inspectOpen.value = true
   void admin.loadFailedJob(uuid)
 }
 
 function closeInspect(): void {
   inspectOpen.value = false
+  inspectUuid.value = null
   admin.clearSelectedFailedJob()
 }
 
 async function retryFromInspect(uuid: string): Promise<void> {
-  await admin.retryFailed(uuid)
-  closeInspect()
+  if (await admin.retryFailed(uuid)) {
+    closeInspect()
+  }
 }
 
 async function forgetFromInspect(uuid: string): Promise<void> {
-  await admin.forgetFailed(uuid)
-  closeInspect()
+  if (await admin.forgetFailed(uuid)) {
+    closeInspect()
+  }
 }
 
 const formattedPayload = computed(() =>
@@ -366,7 +371,21 @@ const queueOptions = computed(() => [
           </Button>
         </div>
       </div>
-      <p v-else class="quiet">Could not load details for this failed job.</p>
+      <div v-else class="inspect-error">
+        <p class="quiet">Could not load details for this failed job.</p>
+        <Button
+          v-if="inspectUuid"
+          rounded
+          severity="secondary"
+          label="Retry"
+          size="small"
+          @click="admin.loadFailedJob(inspectUuid)"
+        >
+          <template #icon="{ class: iconClass }">
+            <NxIcon name="refresh" :size="14" :class="iconClass" />
+          </template>
+        </Button>
+      </div>
     </Dialog>
   </IndexTemplate>
 </template>
@@ -516,6 +535,13 @@ const queueOptions = computed(() => [
   justify-content: flex-end;
   gap: 8px;
   padding-top: 4px;
+}
+
+.inspect-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 @media (max-width: 960px) {
