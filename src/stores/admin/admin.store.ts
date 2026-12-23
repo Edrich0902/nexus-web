@@ -5,6 +5,7 @@ import { extractApiErrorMessage } from '@lib/api-error'
 import * as adminService from '@services/admin.service'
 import type {
   AdminFailedJob,
+  AdminFailedJobDetail,
   AdminOverview,
   AdminPendingJob,
 } from '@/types/admin/admin'
@@ -23,6 +24,8 @@ export const useAdminStore = defineStore('admin', () => {
   const failedTotal = ref(0)
   const failedPage = ref(1)
   const failedLoading = ref(false)
+  const selectedFailedJob = ref<AdminFailedJobDetail | null>(null)
+  const selectedFailedJobLoading = ref(false)
   const actionPending = ref(false)
 
   const pendingByQueue = computed(() => overview.value?.queues ?? [])
@@ -91,6 +94,39 @@ export const useAdminStore = defineStore('admin', () => {
     ])
   }
 
+  let failedJobLoadSeq = 0
+
+  async function loadFailedJob(uuid: string): Promise<void> {
+    const seq = ++failedJobLoadSeq
+    selectedFailedJob.value = null
+    selectedFailedJobLoading.value = true
+    try {
+      const detail = await adminService.getFailedJob(uuid)
+      if (seq === failedJobLoadSeq) {
+        selectedFailedJob.value = detail
+      }
+    } catch (error) {
+      if (seq === failedJobLoadSeq) {
+        toast.add({
+          severity: 'error',
+          summary: 'Admin',
+          detail: extractApiErrorMessage(error, 'Could not load failed job details.'),
+          life: 4000,
+        })
+      }
+    } finally {
+      if (seq === failedJobLoadSeq) {
+        selectedFailedJobLoading.value = false
+      }
+    }
+  }
+
+  function clearSelectedFailedJob(): void {
+    failedJobLoadSeq++
+    selectedFailedJob.value = null
+    selectedFailedJobLoading.value = false
+  }
+
   async function retryFailed(uuid: string): Promise<void> {
     actionPending.value = true
     try {
@@ -149,11 +185,15 @@ export const useAdminStore = defineStore('admin', () => {
     failedTotal,
     failedPage,
     failedLoading,
+    selectedFailedJob,
+    selectedFailedJobLoading,
     actionPending,
     pendingByQueue,
     loadOverview,
     loadJobs,
     loadFailedJobs,
+    loadFailedJob,
+    clearSelectedFailedJob,
     refreshAll,
     retryFailed,
     forgetFailed,

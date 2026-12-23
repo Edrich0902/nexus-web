@@ -70,6 +70,17 @@ export type AdminFailedJob = {
   failed_at: string
 }
 
+export type AdminFailedJobDetail = {
+  id: number
+  uuid: string
+  connection: string
+  queue: string
+  job_class: string
+  exception: string
+  payload: Record<string, unknown> | null
+  failed_at: string
+}
+
 export type AdminPaginated<T> = {
   data: T[]
   current_page: number

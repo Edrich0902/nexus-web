@@ -21,6 +21,7 @@ import {
   CalendarDays,
   Check,
   Ellipsis,
+  Eye,
   ListMusic,
   ListPlus,
   Minus,
@@ -129,6 +130,7 @@ export const icons = {
   queue: ListMusic,
   'list-plus': ListPlus,
   more: Ellipsis,
+  eye: Eye,
   minus: Minus,
 } satisfies Record<string, Component>
 

@@ -1,6 +1,7 @@
 import http from '@lib/http'
 import type {
   AdminFailedJob,
+  AdminFailedJobDetail,
   AdminOverview,
   AdminPaginated,
   AdminPendingJob,
@@ -31,6 +32,11 @@ export async function getFailedJobs(
     `${BASE}/failed-jobs`,
     { params: { page, per_page: 25 } },
   )
+  return data
+}
+
+export async function getFailedJob(uuid: string): Promise<AdminFailedJobDetail> {
+  const { data } = await http.get<AdminFailedJobDetail>(`${BASE}/failed-jobs/${uuid}`)
   return data
 }
 
