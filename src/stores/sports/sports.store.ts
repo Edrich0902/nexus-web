@@ -75,6 +75,17 @@ export const useSportsStore = defineStore('sports', () => {
     }
   }
 
+  async function refreshSportSilent(sport: SportsSlug | string): Promise<void> {
+    try {
+      const next = await sportsService.getSportOverview(sport)
+      if (overviewSport.value === sport) {
+        overview.value = next
+      }
+    } catch {
+      // Keep existing live overview intact on transient polling failures.
+    }
+  }
+
   async function syncNow(type = 'all'): Promise<void> {
     try {
       await syncMutation.mutateAsync(type)
@@ -111,6 +122,7 @@ export const useSportsStore = defineStore('sports', () => {
     loadStatus,
     loadHome,
     loadSport,
+    refreshSportSilent,
     syncNow,
   }
 })

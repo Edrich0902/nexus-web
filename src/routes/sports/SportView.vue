@@ -57,16 +57,20 @@ function stopLivePoll(): void {
   }
 }
 
-watch(hasLive, (live) => {
-  stopLivePoll()
-  if (live) {
-    liveTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void sports.loadSport(slug.value)
-      }
-    }, 60_000)
-  }
-})
+watch(
+  hasLive,
+  (live) => {
+    stopLivePoll()
+    if (live) {
+      liveTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void sports.refreshSportSilent(slug.value)
+        }
+      }, 60_000)
+    }
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(stopLivePoll)
 
