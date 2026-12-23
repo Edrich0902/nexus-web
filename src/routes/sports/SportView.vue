@@ -77,8 +77,18 @@ const nav = computed<PillNavItem[]>(() =>
   })),
 )
 
-const upcoming = computed(() => overview.value?.upcoming ?? [])
-const recent = computed(() => overview.value?.recent ?? [])
+const allUpcoming = computed(() => overview.value?.upcoming ?? [])
+const allRecent = computed(() => overview.value?.recent ?? [])
+const live = computed(() => {
+  const seen = new Set<number>()
+  return [...allUpcoming.value, ...allRecent.value].filter((e) => {
+    if (!e.is_live || seen.has(e.id)) return false
+    seen.add(e.id)
+    return true
+  })
+})
+const upcoming = computed(() => allUpcoming.value.filter((e) => !e.is_live))
+const recent = computed(() => allRecent.value.filter((e) => !e.is_live))
 const majors = computed(() => overview.value?.majors ?? [])
 const leagues = computed(() => overview.value?.leagues ?? [])
 const tables = computed(() => (overview.value?.standings ?? []).filter((b) => b.rows?.length))
@@ -218,6 +228,13 @@ const fields = computed<CollectionField[]>(() => {
     </template>
 
     <div class="blocks">
+      <section v-if="live.length">
+        <NxSectionHeader title="Live now" />
+        <div class="rows">
+          <SportsEventRow v-for="e in live" :key="e.id" :event="e" />
+        </div>
+      </section>
+
       <section v-if="upcoming.length">
         <NxSectionHeader title="Coming up" />
         <div class="rows">
