@@ -13,7 +13,11 @@ export interface Destination {
 
 /** Primary destinations shown in the dock, grouped by separators. */
 export const dockGroups: Destination[][] = [
-  [{ key: 'home', label: 'Home', icon: 'home', to: '/home', section: 'home' }],
+  [
+    { key: 'home', label: 'Home', icon: 'home', to: '/home', section: 'home' },
+    { key: 'digest', label: 'Recap', icon: 'sparkles', to: '/digest', section: 'home', keywords: ['weekly', 'monthly', 'yearly', 'wrapped', 'digest'] },
+    { key: 'goals', label: 'Goals', icon: 'target', to: '/goals', section: 'home', keywords: ['targets', 'streaks'] },
+  ],
   [
     { key: 'listening', label: 'Listening', icon: 'listening', to: '/spotify', section: 'listening', keywords: ['spotify', 'music'] },
     { key: 'code', label: 'Code', icon: 'code', to: '/github', section: 'code', keywords: ['github', 'pull requests'] },
