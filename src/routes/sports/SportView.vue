@@ -349,6 +349,17 @@ const fields = computed<CollectionField[]>(() => {
   outline: none;
 }
 
+.filter-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 36px 0 14px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa6a0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 12px;
+}
+
 .filter-input {
   flex: 1;
   min-width: 180px;
