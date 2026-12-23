@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import IndexTemplate from '@design/templates/IndexTemplate.vue'
 import type { ViewState } from '@design/templates/types'
 import { usePaletteAmbient } from '@design/usePaletteAmbient'
@@ -10,8 +10,10 @@ import NxIcon from '@design/components/NxIcon.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import type { CollectionField } from '@routes/collections/collectionFields'
 import { useDigestStore, type DigestMode } from '@stores/digest/digest.store'
+import DigestWrappedStory from './DigestWrappedStory.vue'
 
 const digest = useDigestStore()
+const storyOpen = ref(false)
 
 onMounted(() => {
   void digest.loadIndex()
@@ -159,6 +161,11 @@ function retry(): void {
               {{ m.label }}
             </button>
           </div>
+          <Button rounded severity="contrast" label="Play story" :disabled="!digest.active" @click="storyOpen = true">
+            <template #icon="{ class: iconClass }">
+              <NxIcon name="play" :size="16" :class="iconClass" />
+            </template>
+          </Button>
           <Button rounded severity="secondary" label="Refresh" :loading="digest.loading" @click="retry">
             <template #icon="{ class: iconClass }">
               <NxIcon name="refresh" :size="16" :class="iconClass" />
@@ -316,6 +323,14 @@ function retry(): void {
         </NxPanel>
       </div>
     </div>
+
+    <DigestWrappedStory
+      v-if="digest.active"
+      :open="storyOpen"
+      :digest="digest.active"
+      :mode="digest.mode"
+      @close="storyOpen = false"
+    />
   </IndexTemplate>
 </template>
 
