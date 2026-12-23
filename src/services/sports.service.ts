@@ -23,6 +23,30 @@ export async function getHome(): Promise<SportsHomeSnapshot> {
   return data
 }
 
+export interface SportsFavorite {
+  id: number
+  kind: 'team' | 'league'
+  sport_slug: string
+  name: string
+  badge_url: string | null
+}
+
+export async function getFavorites(sport?: string): Promise<SportsFavorite[]> {
+  const { data } = await http.get<{ data: SportsFavorite[] }>(`${BASE}/favorites`, {
+    params: sport ? { sport } : undefined,
+  })
+  return data.data ?? []
+}
+
+export async function addFavorite(payload: Omit<SportsFavorite, 'id'>): Promise<SportsFavorite> {
+  const { data } = await http.post<{ data: SportsFavorite }>(`${BASE}/favorites`, payload)
+  return data.data
+}
+
+export async function removeFavorite(id: number): Promise<void> {
+  await http.delete(`${BASE}/favorites/${id}`)
+}
+
 export async function getSportOverview(sport: string): Promise<SportsOverview> {
   const { data } = await http.get<SportsOverview>(`${BASE}/${sport}`)
   return data

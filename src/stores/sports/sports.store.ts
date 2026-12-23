@@ -25,6 +25,7 @@ export const useSportsStore = defineStore('sports', () => {
   const home = ref<SportsHomeSnapshot | null>(null)
   const homeLoading = ref(false)
   const overview = ref<SportsOverview | null>(null)
+  const favorites = ref<sportsService.SportsFavorite[]>([])
   const overviewLoading = ref(false)
   const overviewSport = ref<string | null>(null)
 
@@ -110,8 +111,65 @@ export const useSportsStore = defineStore('sports', () => {
     }
   }
 
+  let favoritesVersion = 0
+  let favoritesLoaded = false
+
+  async function loadFavorites(): Promise<void> {
+    const version = ++favoritesVersion
+    try {
+      const next = await sportsService.getFavorites()
+      if (version === favoritesVersion) {
+        favorites.value = next
+        favoritesLoaded = true
+      }
+    } catch (error) {
+      if (!favoritesLoaded) {
+        toast.add({
+          severity: 'error',
+          summary: 'Sports',
+          detail: extractApiErrorMessage(error, 'Could not load favorites.'),
+          life: 4000,
+        })
+      }
+    }
+  }
+
+  function findFavorite(kind: 'team' | 'league', sportSlug: string, name: string) {
+    const key = name.trim().toLowerCase()
+    return favorites.value.find(
+      (f) => f.kind === kind && f.sport_slug === sportSlug && f.name.trim().toLowerCase() === key,
+    )
+  }
+
+  function isFavorite(kind: 'team' | 'league', sportSlug: string, name: string | null | undefined): boolean {
+    if (!name) return false
+    return Boolean(findFavorite(kind, sportSlug, name))
+  }
+
+  async function toggleFavorite(payload: Omit<sportsService.SportsFavorite, 'id'>): Promise<void> {
+    const existing = findFavorite(payload.kind, payload.sport_slug, payload.name)
+    favoritesVersion++
+    try {
+      if (existing) {
+        await sportsService.removeFavorite(existing.id)
+        favorites.value = favorites.value.filter((f) => f.id !== existing.id)
+      } else {
+        const created = await sportsService.addFavorite(payload)
+        favorites.value = [...favorites.value, created]
+      }
+    } catch (error) {
+      toast.add({
+        severity: 'error',
+        summary: 'Sports',
+        detail: extractApiErrorMessage(error, 'Could not update favorite.'),
+        life: 3000,
+      })
+    }
+  }
+
   return {
     status,
+    favorites,
     statusLoading,
     home,
     homeLoading,
@@ -123,6 +181,9 @@ export const useSportsStore = defineStore('sports', () => {
     loadHome,
     loadSport,
     refreshSportSilent,
+    loadFavorites,
+    isFavorite,
+    toggleFavorite,
     syncNow,
   }
 })

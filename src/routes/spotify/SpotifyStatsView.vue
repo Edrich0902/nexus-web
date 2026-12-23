@@ -13,6 +13,7 @@ import NexusSpotifyTrackRow from '@components/nexus-spotify-track-row/NexusSpoti
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
 import { useSpotifyStore } from '@stores/spotify/spotify.store'
+import http from '@lib/http'
 import type { SpotifyStatsRange } from '@/types/spotify/spotify'
 import ListeningNav from './ListeningNav.vue'
 import { artistNames, audioMeters, capitalise } from './listening'
@@ -52,9 +53,15 @@ const rangeOptions: Array<{ value: SpotifyStatsRange; label: string }> = [
 ]
 
 const statsReadyOnce = ref(false)
+const onThisDay = ref<Array<{ year: number; plays: number; minutes: number; tracks: Array<{ id: number; name: string; artist: string; plays: number }> }>>([])
+const yearlyRecap = ref<Array<{ year: number; plays: number; minutes: number; unique_tracks: number; unique_artists: number; top_artist: { name: string; plays: number } | null }>>([])
+
+const maxYearMinutes = computed(() => Math.max(1, ...yearlyRecap.value.map((y) => y.minutes)))
 
 onMounted(() => {
   void spotify.loadHub()
+  void http.get('/api/v1/spotify/on-this-day').then((r) => { onThisDay.value = r.data?.years ?? [] }).catch(() => {})
+  void http.get('/api/v1/spotify/yearly-recap').then((r) => { yearlyRecap.value = r.data?.years ?? [] }).catch(() => {})
 })
 
 watch(
@@ -751,6 +758,37 @@ const habitFacts = computed(() => {
       </template>
       <p v-else class="empty">An acoustic profile builds as you listen to full tracks.</p>
     </NxPanel>
+
+    <NxPanel v-if="onThisDay.length" v-reveal title="On this day" style="--pd: 80ms">
+      <div class="seg-rows">
+        <div v-for="(yr, i) in onThisDay" :key="yr.year" class="seg-row" :style="{ '--i': i }">
+          <span class="seg-left">
+            <b>{{ yr.year }}</b>
+            <span class="ms-sub">{{ yr.tracks[0] ? `${yr.tracks[0].name} · ${yr.tracks[0].artist}` : '' }}</span>
+          </span>
+          <span class="seg-right">
+            <span>{{ yr.plays }}×</span>
+            <span class="seg-pct">{{ yr.minutes }}m</span>
+          </span>
+        </div>
+      </div>
+    </NxPanel>
+
+    <NxPanel v-if="yearlyRecap.length" v-reveal title="Year by year" class="wide">
+      <div class="seg-rows">
+        <div v-for="(yr, i) in yearlyRecap" :key="yr.year" class="seg-row yr-row" :style="{ '--i': i }">
+          <span class="yr-label"><b>{{ yr.year }}</b></span>
+          <span class="yr-track">
+            <i class="yr-fill" :style="{ width: `${Math.max(4, Math.round((yr.minutes / maxYearMinutes) * 100))}%` }" />
+          </span>
+          <span class="seg-right yr-meta">
+            <span v-if="yr.top_artist" class="ms-sub yr-artist">{{ yr.top_artist.name }}</span>
+            <span>{{ yr.plays.toLocaleString() }}×</span>
+            <span class="seg-pct">{{ yr.minutes.toLocaleString() }}m</span>
+          </span>
+        </div>
+      </div>
+    </NxPanel>
   </StatsTemplate>
 </template>
 
@@ -1134,6 +1172,39 @@ const habitFacts = computed(() => {
 
 .ms-val {
   color: var(--ink-2);
+}
+
+.yr-row {
+  display: grid;
+  grid-template-columns: 52px minmax(80px, 1fr) minmax(180px, 280px);
+  align-items: center;
+  gap: 12px;
+}
+
+.yr-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tint);
+  overflow: hidden;
+}
+
+.yr-meta {
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.yr-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yr-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--acc);
 }
 
 /* Scroll-triggered entrance & chart motion */
