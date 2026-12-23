@@ -146,7 +146,7 @@ async function submit(): Promise<void> {
           </label>
           <label class="field">
             <span>Target</span>
-            <InputNumber v-model="form.target" :min="1" :max="100000" />
+            <InputNumber v-model="form.target" :min="1" :max="100000" fluid />
           </label>
         </div>
         <div class="form-actions">
@@ -252,6 +252,14 @@ async function submit(): Promise<void> {
   gap: 6px;
   font-size: 13px;
   color: var(--ink-2);
+  min-width: 0;
+}
+
+.field :deep(.p-inputnumber),
+.field :deep(.p-inputnumber-input),
+.field :deep(.p-select) {
+  width: 100%;
+  min-width: 0;
 }
 
 .field-row {
