@@ -21,19 +21,22 @@ interface Slide {
   bg: string
   accent: string
   eyebrow: string
+  backdrop?: string | null
 }
 
-const SLIDE_MS = 6500
+const SLIDE_MS = 6800
 const current = ref(0)
 const paused = ref(false)
 const progress = ref(0)
 const countFactor = ref(0)
+const copied = ref(false)
 
 let rafId = 0
 let lastTs = 0
 
 const s = computed(() => props.digest.summary)
 const topTrack = computed(() => s.value.listening.top_track)
+const topArtist = computed(() => s.value.listening.top_artist)
 const topTracks = computed(() =>
   s.value.listening.top_tracks?.length
     ? s.value.listening.top_tracks
@@ -42,7 +45,7 @@ const topTracks = computed(() =>
 const topArtists = computed(() =>
   s.value.listening.top_artists?.length
     ? s.value.listening.top_artists
-    : s.value.listening.top_artist ? [s.value.listening.top_artist] : [],
+    : topArtist.value ? [topArtist.value] : [],
 )
 
 const periodTitle = computed(() => {
@@ -51,62 +54,40 @@ const periodTitle = computed(() => {
   return `Week ${props.digest.iso_week ?? ''}`.trim()
 })
 
-const copied = ref(false)
-
-async function copySummary(): Promise<void> {
-  const txt = [
-    `${periodTitle.value} · Nexus Wrapped`,
-    s.value.listening.archetype ? `Archetype: ${s.value.listening.archetype.name}` : '',
-    `Listened: ${formatDuration(s.value.listening.minutes)} (${s.value.listening.plays} plays)`,
-    topTrack.value ? `#1 Track: ${topTrack.value.name} — ${topTrack.value.artist}` : '',
-    s.value.listening.top_artist ? `#1 Artist: ${s.value.listening.top_artist.name}` : '',
-    s.value.cellar.tastings_count ? `Tastings: ${s.value.cellar.tastings_count}` : '',
-    s.value.sports.count ? `Sports results: ${s.value.sports.count}` : '',
-  ].filter(Boolean).join('\n')
-  try {
-    await navigator.clipboard.writeText(txt)
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 2200)
-  } catch {
-    copied.value = false
-  }
-}
-
 const slides = computed<Slide[]>(() => {
   const list: Slide[] = [
-    { kind: 'intro', bg: 'radial-gradient(circle at 20% 15%, rgba(62, 207, 142, 0.35), transparent 55%), radial-gradient(circle at 85% 80%, rgba(241, 164, 92, 0.28), transparent 55%), #091310', accent: '#3ecf8e', eyebrow: periodTitle.value },
-    { kind: 'listening', bg: 'radial-gradient(circle at 80% 20%, rgba(30, 215, 96, 0.38), transparent 55%), radial-gradient(circle at 15% 85%, rgba(15, 118, 110, 0.35), transparent 60%), #071612', accent: '#1ed760', eyebrow: 'Time in sound' },
+    { kind: 'intro', bg: 'linear-gradient(145deg, #071913, #110c1c 60%, #1d140a)', accent: '#3ecf8e', eyebrow: periodTitle.value, backdrop: topTrack.value?.album_image_url },
+    { kind: 'listening', bg: 'linear-gradient(155deg, #052219, #092c22 50%, #071316)', accent: '#1ed760', eyebrow: 'Time in sound', backdrop: topTrack.value?.album_image_url },
   ]
   if (s.value.listening.hours?.some((h) => h > 0)) {
-    list.push({ kind: 'clock', bg: 'radial-gradient(circle at 25% 20%, rgba(56, 189, 248, 0.36), transparent 55%), radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.3), transparent 55%), #07101c', accent: '#38bdf8', eyebrow: 'Your clock' })
+    list.push({ kind: 'clock', bg: 'linear-gradient(160deg, #071324, #10173a 55%, #071922)', accent: '#38bdf8', eyebrow: 'Your clock' })
   }
   if (s.value.listening.vibe) {
-    list.push({ kind: 'vibe', bg: 'radial-gradient(circle at 70% 15%, rgba(236, 72, 153, 0.34), transparent 55%), radial-gradient(circle at 20% 80%, rgba(245, 158, 11, 0.28), transparent 55%), #180a14', accent: '#f472b6', eyebrow: 'Audio DNA' })
+    list.push({ kind: 'vibe', bg: 'linear-gradient(145deg, #24081a, #1d0c2e 55%, #2a120a)', accent: '#f472b6', eyebrow: 'Audio DNA' })
   }
   if (s.value.listening.archetype) {
-    list.push({ kind: 'archetype', bg: 'radial-gradient(circle at 50% 20%, rgba(251, 191, 36, 0.34), transparent 55%), radial-gradient(circle at 80% 85%, rgba(62, 207, 142, 0.26), transparent 55%), #141108', accent: '#fbbf24', eyebrow: 'Your archetype' })
+    list.push({ kind: 'archetype', bg: 'linear-gradient(145deg, #1d1606, #0a1f18 55%, #190e26)', accent: '#fbbf24', eyebrow: 'Your archetype', backdrop: topArtist.value?.image_url })
   }
   if (topTracks.value.length) {
-    list.push({ kind: 'tracks', bg: 'radial-gradient(circle at 15% 25%, rgba(168, 85, 247, 0.34), transparent 55%), radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.28), transparent 55%), #130b18', accent: '#c084fc', eyebrow: 'Heavy rotation' })
+    list.push({ kind: 'tracks', bg: 'linear-gradient(150deg, #170926, #2b0f26 55%, #100b1d)', accent: '#c084fc', eyebrow: 'Heavy rotation', backdrop: topTrack.value?.album_image_url })
   }
   if (topArtists.value.length) {
-    list.push({ kind: 'artists', bg: 'radial-gradient(circle at 75% 15%, rgba(245, 158, 11, 0.36), transparent 55%), radial-gradient(circle at 20% 80%, rgba(239, 68, 68, 0.24), transparent 55%), #171009', accent: '#fbbf24', eyebrow: 'On repeat' })
+    list.push({ kind: 'artists', bg: 'linear-gradient(145deg, #241306, #2b0b12 55%, #120c08)', accent: '#fbbf24', eyebrow: 'On repeat', backdrop: topArtist.value?.image_url })
   }
   if ((s.value.listening.unique_tracks ?? 0) > 0) {
-    list.push({ kind: 'facts', bg: 'radial-gradient(circle at 15% 15%, rgba(45, 212, 191, 0.34), transparent 55%), radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.25), transparent 55%), #071516', accent: '#2dd4bf', eyebrow: 'By the numbers' })
+    list.push({ kind: 'facts', bg: 'linear-gradient(155deg, #062124, #171030 55%, #091d16)', accent: '#2dd4bf', eyebrow: 'By the numbers' })
   }
   if (s.value.sports.highlights.length || s.value.f1) {
-    list.push({ kind: 'sports', bg: 'radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.34), transparent 55%), radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.26), transparent 55%), #08131a', accent: '#38bdf8', eyebrow: 'Sports & F1' })
+    list.push({ kind: 'sports', bg: 'linear-gradient(155deg, #071926, #0a261d 55%, #08121d)', accent: '#38bdf8', eyebrow: 'Sports & F1' })
   }
   if (s.value.cellar.items.length || s.value.library.items.length || s.value.github.repos.length) {
-    list.push({ kind: 'cellar', bg: 'radial-gradient(circle at 80% 20%, rgba(244, 63, 94, 0.3), transparent 55%), radial-gradient(circle at 20% 80%, rgba(217, 119, 6, 0.28), transparent 55%), #190c10', accent: '#fb7185', eyebrow: 'Beyond the speakers' })
+    list.push({ kind: 'cellar', bg: 'linear-gradient(145deg, #260a14, #251307 55%, #130b18)', accent: '#fb7185', eyebrow: 'Beyond the speakers' })
   }
-  list.push({ kind: 'finale', bg: 'radial-gradient(circle at 50% 0%, rgba(62, 207, 142, 0.36), transparent 55%), radial-gradient(circle at 50% 100%, rgba(241, 164, 92, 0.24), transparent 55%), #0a1412', accent: '#3ecf8e', eyebrow: `${periodTitle.value} · Poster` })
+  list.push({ kind: 'finale', bg: 'linear-gradient(145deg, #071a14, #121024 55%, #1e1307)', accent: '#3ecf8e', eyebrow: `${periodTitle.value} · Poster`, backdrop: topTrack.value?.album_image_url })
   return list
 })
 
 const activeSlide = computed(() => slides.value[current.value] ?? slides.value[0])
-
 const animatedMinutes = computed(() => Math.round(s.value.listening.minutes * countFactor.value))
 const animatedPlays = computed(() => Math.round(s.value.listening.plays * countFactor.value))
 const maxArtistPlays = computed(() => Math.max(1, ...topArtists.value.map((a) => a.plays)))
@@ -119,11 +100,30 @@ function formatDuration(minutes: number): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
+async function copySummary(): Promise<void> {
+  const txt = [
+    `${periodTitle.value} · Nexus Wrapped`,
+    s.value.listening.archetype ? `Archetype: ${s.value.listening.archetype.name}` : '',
+    `Listened: ${formatDuration(s.value.listening.minutes)} (${s.value.listening.plays} plays)`,
+    topTrack.value ? `#1 Track: ${topTrack.value.name} — ${topTrack.value.artist}` : '',
+    topArtist.value ? `#1 Artist: ${topArtist.value.name}` : '',
+    s.value.cellar.tastings_count ? `Tastings: ${s.value.cellar.tastings_count}` : '',
+    s.value.sports.count ? `Sports results: ${s.value.sports.count}` : '',
+  ].filter(Boolean).join('\n')
+  try {
+    await navigator.clipboard.writeText(txt)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2200)
+  } catch {
+    copied.value = false
+  }
+}
+
 function resetCountUp(): void {
   countFactor.value = 0
   const start = performance.now()
   const animate = (now: number) => {
-    const t = Math.min(1, (now - start) / 850)
+    const t = Math.min(1, (now - start) / 900)
     countFactor.value = 1 - Math.pow(1 - t, 3)
     if (t < 1) requestAnimationFrame(animate)
   }
@@ -225,6 +225,22 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-label="`${periodTitle} story`"
       >
+        <!-- Full-bleed blurred artwork backdrop -->
+        <Transition name="bg-fade">
+          <img
+            v-if="activeSlide.backdrop"
+            :key="activeSlide.kind + activeSlide.backdrop"
+            :src="activeSlide.backdrop"
+            alt=""
+            class="story-backdrop"
+            aria-hidden="true"
+          />
+        </Transition>
+
+        <!-- Drifting kinetic orbs -->
+        <div class="orb orb-a" aria-hidden="true" />
+        <div class="orb orb-b" aria-hidden="true" />
+
         <!-- Top segmented progress bars -->
         <div class="story-bars">
           <button
@@ -237,23 +253,15 @@ onBeforeUnmount(() => {
           >
             <i
               class="bar-fill"
-              :style="{
-                width: idx < current ? '100%' : idx === current ? `${Math.round(progress * 100)}%` : '0%',
-              }"
+              :style="{ width: idx < current ? '100%' : idx === current ? `${Math.round(progress * 100)}%` : '0%' }"
             />
           </button>
         </div>
 
-        <!-- Header controls -->
         <div class="story-head">
           <span class="story-eyebrow">{{ activeSlide.eyebrow }}</span>
           <div class="story-controls">
-            <button
-              type="button"
-              class="ctrl-btn"
-              :aria-label="paused ? 'Play' : 'Pause'"
-              @click="paused = !paused"
-            >
+            <button type="button" class="ctrl-btn" :aria-label="paused ? 'Play' : 'Pause'" @click="paused = !paused">
               <NxIcon :name="paused ? 'play' : 'pause'" :size="16" />
             </button>
             <button type="button" class="ctrl-btn" aria-label="Close recap" @click="emit('close')">
@@ -262,30 +270,28 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- Tap zones -->
         <button type="button" class="tap-zone left" aria-label="Previous slide" @click="prev" />
         <button type="button" class="tap-zone right" aria-label="Next slide" @click="next" />
 
-        <!-- Slide Stage -->
         <div class="story-stage">
-          <Transition name="slide-pop" mode="out-in">
+          <Transition name="cinema-swap" mode="out-in">
             <!-- INTRO -->
             <div v-if="activeSlide.kind === 'intro'" key="intro" class="slide center">
-              <div class="art-halo">
+              <div class="sleeve-wrap">
+                <div class="pulse-ring" />
                 <img v-if="topTrack?.album_image_url" :src="topTrack.album_image_url" alt="" class="intro-art" />
-                <span v-else class="intro-art fallback"><NxIcon name="sparkles" :size="48" /></span>
+                <span v-else class="intro-art fallback"><NxIcon name="sparkles" :size="52" /></span>
               </div>
-              <p class="kicker">{{ periodTitle }}</p>
-              <h2 class="display">{{ digest.headline }}</h2>
-              <p class="lead">Tap right or press → to unwrap your moments.</p>
+              <p class="kicker fly-1">{{ periodTitle }}</p>
+              <h2 class="display fly-2">{{ digest.headline }}</h2>
+              <p class="lead fly-3">Press → or tap right to unwrap.</p>
             </div>
 
-            <!-- LISTENING -->
+            <!-- TIME IN SOUND -->
             <div v-else-if="activeSlide.kind === 'listening'" key="listening" class="slide center">
-              <p class="kicker">You spent</p>
-              <div class="mega">{{ formatDuration(animatedMinutes) }}</div>
-              <p class="lead">across <b>{{ animatedPlays.toLocaleString() }}</b> plays.</p>
-
+              <p class="kicker fly-1">You lived inside sound for</p>
+              <div class="mega zoom-in">{{ formatDuration(animatedMinutes) }}</div>
+              <p class="lead fly-2">across <b>{{ animatedPlays.toLocaleString() }}</b> plays.</p>
               <div v-if="mode === 'week' && s.listening.days.length" class="mini-bars">
                 <div v-for="(d, i) in s.listening.days" :key="d.date" class="mb-col" :style="{ '--i': i }">
                   <div class="mb-track">
@@ -298,9 +304,9 @@ onBeforeUnmount(() => {
 
             <!-- LISTENING CLOCK -->
             <div v-else-if="activeSlide.kind === 'clock'" key="clock" class="slide center">
-              <p class="kicker">When you listen</p>
-              <h3 class="slide-title">Peak hour: {{ String(s.listening.peak_hour ?? 0).padStart(2, '0') }}:00</h3>
-              <p class="lead"><b>{{ s.listening.night_share ?? 0 }}%</b> of your plays happened after dark (22:00–05:00).</p>
+              <p class="kicker fly-1">When you press play</p>
+              <h3 class="slide-title fly-2">Peak hour: {{ String(s.listening.peak_hour ?? 0).padStart(2, '0') }}:00</h3>
+              <p class="lead fly-3"><b>{{ s.listening.night_share ?? 0 }}%</b> of plays happened after dark.</p>
               <div class="story-clock">
                 <i
                   v-for="(cnt, h) in s.listening.hours"
@@ -317,61 +323,64 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- AUDIO VIBE -->
+            <!-- AUDIO DNA -->
             <div v-else-if="activeSlide.kind === 'vibe' && s.listening.vibe" key="vibe" class="slide">
-              <p class="kicker">Your Audio DNA</p>
-              <h3 class="slide-title">Average {{ s.listening.vibe.tempo ?? '—' }} BPM.</h3>
-              <div class="artist-bars">
-                <div class="ab-row">
-                  <span class="ab-name">Energy</span>
-                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.energy * 100)}%` }" /></div>
-                  <span class="ab-val">{{ s.listening.vibe.energy.toFixed(2) }}</span>
+              <p class="kicker fly-1">Your Audio DNA</p>
+              <h3 class="slide-title fly-2">Cruising at {{ s.listening.vibe.tempo ?? '—' }} BPM.</h3>
+              <div class="dna-list">
+                <div class="dna-row" style="--i: 0">
+                  <span>Energy</span>
+                  <div class="dna-track"><i :style="{ '--w': `${Math.round(s.listening.vibe.energy * 100)}%` }" /></div>
+                  <b>{{ s.listening.vibe.energy.toFixed(2) }}</b>
                 </div>
-                <div class="ab-row">
-                  <span class="ab-name">Valence</span>
-                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.valence * 100)}%` }" /></div>
-                  <span class="ab-val">{{ s.listening.vibe.valence.toFixed(2) }}</span>
+                <div class="dna-row" style="--i: 1">
+                  <span>Valence</span>
+                  <div class="dna-track"><i :style="{ '--w': `${Math.round(s.listening.vibe.valence * 100)}%` }" /></div>
+                  <b>{{ s.listening.vibe.valence.toFixed(2) }}</b>
                 </div>
-                <div class="ab-row">
-                  <span class="ab-name">Danceability</span>
-                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.danceability * 100)}%` }" /></div>
-                  <span class="ab-val">{{ s.listening.vibe.danceability.toFixed(2) }}</span>
+                <div class="dna-row" style="--i: 2">
+                  <span>Danceability</span>
+                  <div class="dna-track"><i :style="{ '--w': `${Math.round(s.listening.vibe.danceability * 100)}%` }" /></div>
+                  <b>{{ s.listening.vibe.danceability.toFixed(2) }}</b>
                 </div>
-                <div class="ab-row">
-                  <span class="ab-name">Acousticness</span>
-                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.acousticness * 100)}%` }" /></div>
-                  <span class="ab-val">{{ s.listening.vibe.acousticness.toFixed(2) }}</span>
+                <div class="dna-row" style="--i: 3">
+                  <span>Acoustic</span>
+                  <div class="dna-track"><i :style="{ '--w': `${Math.round(s.listening.vibe.acousticness * 100)}%` }" /></div>
+                  <b>{{ s.listening.vibe.acousticness.toFixed(2) }}</b>
                 </div>
               </div>
             </div>
 
             <!-- ARCHETYPE REVEAL -->
             <div v-else-if="activeSlide.kind === 'archetype' && s.listening.archetype" key="archetype" class="slide center">
-              <p class="kicker">You are</p>
-              <h2 class="display">{{ s.listening.archetype.name }}</h2>
-              <p class="lead">{{ s.listening.archetype.tagline }}</p>
-              <span v-if="s.listening.top_genre" class="f1-banner">Top genre: <b>{{ s.listening.top_genre }}</b></span>
-            </div>
-
-            <!-- SUPERLATIVES -->
-            <div v-else-if="activeSlide.kind === 'facts'" key="facts" class="slide center">
-              <p class="kicker">By the numbers</p>
-              <h3 class="slide-title">Your listening fingerprint.</h3>
-              <div class="facts-grid">
-                <div class="fact-box"><b>{{ (s.listening.unique_tracks ?? 0).toLocaleString() }}</b><span>unique tracks</span></div>
-                <div class="fact-box"><b>{{ (s.listening.unique_artists ?? 0).toLocaleString() }}</b><span>unique artists</span></div>
-                <div class="fact-box"><b>{{ s.listening.repeat_rate ?? 0 }}%</b><span>repeat rate</span></div>
-                <div class="fact-box"><b>{{ s.listening.loyalty_percent ?? 0 }}%</b><span>#1 artist share</span></div>
+              <div class="arch-stamp zoom-in">
+                <span class="kicker">Official persona</span>
+                <h2 class="display">{{ s.listening.archetype.name }}</h2>
+                <p class="lead">{{ s.listening.archetype.tagline }}</p>
+                <span v-if="s.listening.top_genre" class="genre-pill">{{ s.listening.top_genre }}</span>
               </div>
             </div>
 
             <!-- TOP TRACKS -->
             <div v-else-if="activeSlide.kind === 'tracks'" key="tracks" class="slide">
-              <p class="kicker">Your top tracks</p>
-              <h3 class="slide-title">On heavy rotation.</h3>
+              <p class="kicker fly-1">Heavy rotation</p>
+              <div class="anthem-hero zoom-in">
+                <img v-if="topTracks[0].album_image_url" :src="topTracks[0].album_image_url" alt="" class="anthem-cover" />
+                <div class="anthem-txt">
+                  <span class="badge-top">#1 Track · {{ topTracks[0].plays }}×</span>
+                  <h3 class="slide-title">{{ topTracks[0].name }}</h3>
+                  <p class="lead-sm">{{ topTracks[0].artist }}</p>
+                </div>
+              </div>
               <div class="podium">
-                <div v-for="(t, i) in topTracks" :key="`${t.name}-${i}`" class="podium-row" :style="{ '--i': i }">
-                  <span class="p-rank">{{ i + 1 }}</span>
+                <div
+                  v-for="(t, i) in topTracks.slice(1)"
+                  :key="`${t.name}-${i}`"
+                  class="podium-row"
+                  :class="i % 2 === 0 ? 'from-left' : 'from-right'"
+                  :style="{ '--i': i + 1 }"
+                >
+                  <span class="p-rank">{{ i + 2 }}</span>
                   <img v-if="t.album_image_url" :src="t.album_image_url" alt="" class="p-art" />
                   <span v-else class="p-art fallback"><NxIcon name="music" :size="18" /></span>
                   <div class="p-main">
@@ -385,82 +394,89 @@ onBeforeUnmount(() => {
 
             <!-- TOP ARTISTS -->
             <div v-else-if="activeSlide.kind === 'artists'" key="artists" class="slide">
-              <p class="kicker">Soundtrack leaders</p>
-              <div class="artist-hero">
+              <p class="kicker fly-1">Soundtrack leaders</p>
+              <div class="artist-hero zoom-in">
                 <img v-if="topArtists[0].image_url" :src="topArtists[0].image_url" alt="" class="hero-avatar" />
                 <span v-else class="hero-avatar fallback">{{ topArtists[0].name[0]?.toUpperCase() }}</span>
                 <div>
-                  <span class="badge-top">#1 Artist</span>
+                  <span class="badge-top">#1 Artist · {{ s.listening.loyalty_percent ?? 0 }}% loyalty</span>
                   <h3 class="slide-title">{{ topArtists[0].name }}</h3>
-                  <p class="lead-sm">{{ topArtists[0].plays }} plays · {{ topArtists[0].minutes }}m</p>
+                  <p class="lead-sm">{{ topArtists[0].plays.toLocaleString() }} plays · {{ topArtists[0].minutes.toLocaleString() }}m</p>
                 </div>
               </div>
-              <div class="artist-bars">
-                <div v-for="(a, i) in topArtists" :key="`${a.name}-${i}`" class="ab-row" :style="{ '--i': i }">
-                  <span class="ab-name">{{ a.name }}</span>
-                  <div class="ab-track">
-                    <i :style="{ width: `${Math.max(8, Math.round((a.plays / maxArtistPlays) * 100))}%` }" />
-                  </div>
-                  <span class="ab-val">{{ a.plays }}×</span>
+              <div class="dna-list">
+                <div v-for="(a, i) in topArtists" :key="`${a.name}-${i}`" class="dna-row" :style="{ '--i': i }">
+                  <span class="truncate">{{ a.name }}</span>
+                  <div class="dna-track"><i :style="{ '--w': `${Math.max(8, Math.round((a.plays / maxArtistPlays) * 100))}%` }" /></div>
+                  <b>{{ a.plays }}×</b>
                 </div>
+              </div>
+            </div>
+
+            <!-- BY THE NUMBERS -->
+            <div v-else-if="activeSlide.kind === 'facts'" key="facts" class="slide center">
+              <p class="kicker fly-1">By the numbers</p>
+              <h3 class="slide-title fly-2">Your listening fingerprint.</h3>
+              <div class="facts-grid">
+                <div class="fact-box tilt-l" style="--i: 0"><b>{{ (s.listening.unique_tracks ?? 0).toLocaleString() }}</b><span>unique tracks</span></div>
+                <div class="fact-box tilt-r" style="--i: 1"><b>{{ (s.listening.unique_artists ?? 0).toLocaleString() }}</b><span>unique artists</span></div>
+                <div class="fact-box tilt-r" style="--i: 2"><b>{{ s.listening.repeat_rate ?? 0 }}%</b><span>repeat rate</span></div>
+                <div class="fact-box tilt-l" style="--i: 3"><b>{{ s.listening.loyalty_percent ?? 0 }}%</b><span>#1 artist share</span></div>
               </div>
             </div>
 
             <!-- SPORTS & F1 -->
             <div v-else-if="activeSlide.kind === 'sports'" key="sports" class="slide">
-              <p class="kicker">Matchday moments</p>
-              <h3 class="slide-title">{{ s.sports.count }} results logged.</h3>
+              <p class="kicker fly-1">Matchday moments</p>
+              <h3 class="slide-title fly-2">{{ s.sports.count }} results logged.</h3>
               <div class="scores">
                 <div v-for="(ev, i) in s.sports.highlights.slice(0, 4)" :key="ev.id" class="score-card" :style="{ '--i': i }">
-                  <div class="sc-team right">
+                  <div class="sc-team right from-left">
                     <span>{{ ev.home_team }}</span>
                     <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="sc-badge" />
                   </div>
                   <div class="sc-mid" :class="{ starred: ev.starred }">
                     {{ ev.starred ? '★ ' : '' }}{{ ev.home_score }} – {{ ev.away_score }}
                   </div>
-                  <div class="sc-team">
+                  <div class="sc-team from-right">
                     <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="sc-badge" />
                     <span>{{ ev.away_team }}</span>
                   </div>
                 </div>
               </div>
-              <div v-if="s.f1" class="f1-banner">
+              <div v-if="s.f1" class="f1-banner fly-3">
                 <NxIcon name="f1" :size="18" />
                 <span><b>{{ s.f1.meeting_name }}</b> · {{ s.f1.sessions_count }} sessions</span>
               </div>
             </div>
 
-            <!-- CELLAR / LIBRARY / CODE -->
+            <!-- BEYOND THE SPEAKERS -->
             <div v-else-if="activeSlide.kind === 'cellar'" key="cellar" class="slide">
-              <p class="kicker">Beyond the speakers</p>
-              <h3 class="slide-title">Life logged.</h3>
+              <p class="kicker fly-1">Beyond the speakers</p>
+              <h3 class="slide-title fly-2">Life logged.</h3>
               <div class="mosaic">
-                <div v-for="(item, i) in s.cellar.items.slice(0, 3)" :key="`c-${i}`" class="tile" :style="{ '--i': i }">
+                <div v-for="(item, i) in s.cellar.items.slice(0, 4)" :key="`c-${i}`" class="tile" :style="{ '--i': i }">
                   <img v-if="item.image_url" :src="item.image_url" alt="" class="tile-img" />
-                  <span v-else class="tile-img fallback"><NxIcon name="cellar" :size="20" /></span>
+                  <span v-else class="tile-img fallback"><NxIcon name="cellar" :size="22" /></span>
                   <div class="tile-txt">
                     <span class="tile-tag">{{ item.tag }}</span>
                     <strong>{{ item.name }}</strong>
                   </div>
                 </div>
-                <div v-for="(b, i) in s.library.items.slice(0, 2)" :key="`b-${i}`" class="tile" :style="{ '--i': i + 3 }">
+                <div v-for="(b, i) in s.library.items.slice(0, 2)" :key="`b-${i}`" class="tile" :style="{ '--i': i + 4 }">
                   <img v-if="b.image_url" :src="b.image_url" alt="" class="tile-img" />
-                  <span v-else class="tile-img fallback"><NxIcon name="library" :size="20" /></span>
+                  <span v-else class="tile-img fallback"><NxIcon name="library" :size="22" /></span>
                   <div class="tile-txt">
                     <span class="tile-tag">{{ b.status }}</span>
                     <strong>{{ b.title }}</strong>
                   </div>
                 </div>
               </div>
-              <p v-if="s.github.active_repos" class="lead-sm center-txt">
-                Plus <b>{{ s.github.active_repos }}</b> active GitHub repo{{ s.github.active_repos === 1 ? '' : 's' }} pushed.
-              </p>
             </div>
 
             <!-- FINALE POSTER -->
             <div v-else key="finale" class="slide center">
-              <div class="poster">
+              <div class="poster zoom-in">
                 <div class="poster-top">
                   <img v-if="topTrack?.album_image_url" :src="topTrack.album_image_url" alt="" class="poster-art" />
                   <div class="poster-head">
@@ -474,9 +490,9 @@ onBeforeUnmount(() => {
                   <div><b>{{ s.cellar.tastings_count }}</b><span>tastings</span></div>
                   <div><b>{{ s.sports.count }}</b><span>matches</span></div>
                 </div>
-                <div v-if="topTrack" class="poster-foot">
-                  <span>#1 Track</span>
-                  <strong>{{ topTrack.name }} — {{ topTrack.artist }}</strong>
+                <div v-if="s.listening.archetype" class="poster-foot">
+                  <span>Archetype</span>
+                  <strong>{{ s.listening.archetype.name }}</strong>
                 </div>
               </div>
               <div class="finale-actions">
@@ -485,13 +501,12 @@ onBeforeUnmount(() => {
                     <NxIcon :name="copied ? 'check' : 'bookmark'" :size="16" :class="iconClass" />
                   </template>
                 </Button>
-                <Button rounded severity="contrast" label="Back to overview" @click="emit('close')" />
+                <Button rounded severity="contrast" label="Done" @click="emit('close')" />
               </div>
             </div>
           </Transition>
         </div>
 
-        <!-- Bottom nav hint -->
         <div class="story-foot">
           <span>{{ current + 1 }} / {{ slides.length }}</span>
           <span>← → navigate · space pause · esc close</span>
@@ -511,14 +526,53 @@ onBeforeUnmount(() => {
   padding: 20px clamp(18px, 4vw, 48px) 24px;
   color: #f4f7f5;
   overflow: hidden;
-  transition: background 0.7s ease;
+  transition: background 0.8s ease;
+}
+
+.story-backdrop {
+  position: fixed;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(72px) saturate(1.6);
+  opacity: 0.3;
+  z-index: 0;
+  pointer-events: none;
+  animation: slowZoom 14s ease-in-out infinite alternate;
+}
+
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.34;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--story-acc);
+}
+
+.orb-a {
+  width: 38vw;
+  height: 38vw;
+  top: -12vw;
+  left: -8vw;
+  animation: orbDrift 12s ease-in-out infinite alternate;
+}
+
+.orb-b {
+  width: 32vw;
+  height: 32vw;
+  bottom: -10vw;
+  right: -6vw;
+  animation: orbDrift 16s ease-in-out infinite alternate-reverse;
 }
 
 .story-bars {
   display: flex;
   gap: 6px;
   position: relative;
-  z-index: 3;
+  z-index: 4;
 }
 
 .bar-track {
@@ -537,7 +591,6 @@ onBeforeUnmount(() => {
   height: 100%;
   background: #fff;
   border-radius: 999px;
-  transition: width 0.08s linear;
 }
 
 .story-head {
@@ -546,15 +599,15 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   margin-top: 14px;
   position: relative;
-  z-index: 3;
+  z-index: 4;
 }
 
 .story-eyebrow {
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .story-controls {
@@ -563,20 +616,16 @@ onBeforeUnmount(() => {
 }
 
 .ctrl-btn {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.3);
   color: #fff;
   display: grid;
   place-items: center;
   cursor: pointer;
-  backdrop-filter: blur(8px);
-}
-
-.ctrl-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
 }
 
 .tap-zone {
@@ -584,19 +633,14 @@ onBeforeUnmount(() => {
   top: 76px;
   bottom: 54px;
   width: 28%;
-  z-index: 2;
+  z-index: 3;
   background: transparent;
   border: 0;
   cursor: pointer;
 }
 
-.tap-zone.left {
-  left: 0;
-}
-
-.tap-zone.right {
-  right: 0;
-}
+.tap-zone.left { left: 0; }
+.tap-zone.right { right: 0; }
 
 .story-stage {
   flex: 1;
@@ -604,12 +648,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   position: relative;
-  z-index: 3;
+  z-index: 4;
   pointer-events: none;
 }
 
 .slide {
-  width: min(680px, 100%);
+  width: min(720px, 100%);
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -623,9 +667,9 @@ onBeforeUnmount(() => {
 
 .kicker {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--story-acc);
 }
@@ -633,57 +677,65 @@ onBeforeUnmount(() => {
 .display {
   margin: 0;
   font-family: 'Instrument Serif', Georgia, serif;
-  font-size: clamp(42px, 7vw, 76px);
-  line-height: 0.98;
+  font-size: clamp(46px, 8vw, 88px);
+  line-height: 0.94;
   font-weight: 400;
 }
 
 .slide-title {
   margin: 0;
   font-family: 'Instrument Serif', Georgia, serif;
-  font-size: clamp(34px, 5vw, 54px);
-  line-height: 1.02;
+  font-size: clamp(34px, 5vw, 56px);
+  line-height: 1;
   font-weight: 400;
 }
 
 .mega {
-  font-size: clamp(64px, 12vw, 120px);
+  font-size: clamp(72px, 14vw, 138px);
   font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 0.95;
+  letter-spacing: -0.05em;
+  line-height: 0.92;
   color: var(--story-acc);
+  text-shadow: 0 0 60px color-mix(in srgb, var(--story-acc) 45%, transparent);
   font-variant-numeric: tabular-nums;
 }
 
 .lead {
   margin: 0;
   font-size: 17px;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .lead-sm {
   margin: 0;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgba(255, 255, 255, 0.78);
 }
 
-.center-txt {
-  text-align: center;
+/* Intro Sleeve + Pulse */
+.sleeve-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
 }
 
-.art-halo {
-  padding: 8px;
-  border-radius: 28px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--story-acc) 50%, transparent), transparent 72%);
-  animation: float 4.5s ease-in-out infinite;
+.pulse-ring {
+  position: absolute;
+  width: 112%;
+  height: 112%;
+  border-radius: 30px;
+  border: 2px solid var(--story-acc);
+  opacity: 0.45;
+  animation: pulseOut 2.4s ease-out infinite;
 }
 
 .intro-art {
-  width: min(210px, 46vw);
-  height: min(210px, 46vw);
-  border-radius: 22px;
+  width: min(220px, 48vw);
+  height: min(220px, 48vw);
+  border-radius: 24px;
   object-fit: cover;
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);
+  animation: spinDrop 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .intro-art.fallback {
@@ -692,12 +744,12 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* Bars & Clock */
 .mini-bars {
-  width: min(460px, 100%);
+  width: min(480px, 100%);
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 12px;
 }
 
 .mb-col {
@@ -717,27 +769,135 @@ onBeforeUnmount(() => {
 }
 
 .mb-track i {
-  display: block;
   width: 100%;
   border-radius: 8px 8px 3px 3px;
   background: var(--story-acc);
-  animation: riseBar 0.7s ease both;
+  animation: riseBar 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--i, 0) * 60ms);
 }
 
+.story-clock {
+  width: min(580px, 100%);
+  height: 150px;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+}
+
+.story-clock i {
+  width: 100%;
+  border-radius: 5px 5px 2px 2px;
+  background: rgba(255, 255, 255, 0.32);
+  animation: riseBar 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+
+.story-clock i.peak {
+  background: var(--story-acc);
+  box-shadow: 0 0 22px var(--story-acc);
+}
+
+.story-clock-axis {
+  width: min(580px, 100%);
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+/* DNA Bars */
+.dna-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dna-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 50px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  animation: flyUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+.dna-track {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.dna-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--story-acc);
+  width: var(--w, 0%);
+  animation: growW 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 120ms);
+}
+
+.dna-row b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Archetype Stamp */
+.arch-stamp {
+  padding: 40px 34px;
+  border-radius: 32px;
+  background: rgba(0, 0, 0, 0.36);
+  border: 2px solid color-mix(in srgb, var(--story-acc) 55%, transparent);
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.55);
+}
+
+.genre-pill {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--story-acc);
+  color: #091310;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* Tracks Podium */
+.anthem-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+}
+
+.anthem-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+.anthem-txt {
+  min-width: 0;
+}
+
 .podium,
-.artist-bars,
 .scores {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.podium-row,
-.score-card,
-.ab-row {
-  animation: popUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 70ms);
 }
 
 .podium-row {
@@ -747,7 +907,6 @@ onBeforeUnmount(() => {
   padding: 10px 14px;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(8px);
 }
 
 .p-rank {
@@ -758,8 +917,8 @@ onBeforeUnmount(() => {
 }
 
 .p-art {
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
   border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
@@ -779,7 +938,8 @@ onBeforeUnmount(() => {
 }
 
 .p-main strong,
-.p-main span {
+.p-main span,
+.truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -795,6 +955,7 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
+/* Artist Hero */
 .artist-hero {
   display: flex;
   align-items: center;
@@ -802,18 +963,19 @@ onBeforeUnmount(() => {
 }
 
 .hero-avatar {
-  width: 96px;
-  height: 96px;
+  width: 104px;
+  height: 104px;
   border-radius: 50%;
   object-fit: cover;
   border: 3px solid var(--story-acc);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--story-acc) 22%, transparent);
   flex-shrink: 0;
 }
 
 .hero-avatar.fallback {
   display: grid;
   place-items: center;
-  font-size: 36px;
+  font-size: 38px;
   font-weight: 800;
   background: rgba(255, 255, 255, 0.1);
 }
@@ -827,41 +989,45 @@ onBeforeUnmount(() => {
   color: var(--story-acc);
 }
 
-.ab-row {
+/* Sticker Facts */
+.facts-grid {
+  width: min(540px, 100%);
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) 48px;
-  align-items: center;
-  gap: 12px;
-  font-size: 13.5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.ab-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
+.fact-box {
+  padding: 22px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: stickerPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
 }
 
-.ab-track {
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
+.fact-box.tilt-l { --r: -2deg; }
+.fact-box.tilt-r { --r: 2deg; }
 
-.ab-track i {
-  display: block;
-  height: 100%;
-  background: var(--story-acc);
-  border-radius: 999px;
-}
-
-.ab-val {
-  text-align: right;
+.fact-box b {
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 800;
+  color: var(--story-acc);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
+.fact-box span {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Sports */
 .score-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -881,10 +1047,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.sc-team.right {
-  justify-content: flex-end;
-  text-align: right;
-}
+.sc-team.right { justify-content: flex-end; text-align: right; }
 
 .sc-badge {
   width: 28px;
@@ -902,9 +1065,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.sc-mid.starred {
-  color: var(--story-acc);
-}
+.sc-mid.starred { color: var(--story-acc); }
 
 .f1-banner {
   display: inline-flex;
@@ -912,11 +1073,12 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 10px 16px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   font-size: 14px;
   align-self: center;
 }
 
+/* Life Logged Mosaic */
 .mosaic {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -925,21 +1087,20 @@ onBeforeUnmount(() => {
 
 .tile {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.08);
-  animation: popUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 60ms);
+  animation: stickerPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--i, 0) * 65ms);
 }
 
 .tile-img {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
   object-fit: cover;
-  flex-shrink: 0;
 }
 
 .tile-img.fallback {
@@ -968,39 +1129,24 @@ onBeforeUnmount(() => {
   color: var(--story-acc);
 }
 
+/* Holographic Poster */
 .poster {
-  width: min(420px, 100%);
-  padding: 26px;
-  border-radius: 28px;
-  background: rgba(0, 0, 0, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(18px);
+  width: min(430px, 100%);
+  padding: 28px;
+  border-radius: 30px;
+  background: linear-gradient(155deg, rgba(10, 22, 18, 0.85), rgba(16, 12, 28, 0.85));
+  border: 2px solid color-mix(in srgb, var(--story-acc) 55%, rgba(255, 255, 255, 0.2));
+  backdrop-filter: blur(20px);
   display: flex;
   flex-direction: column;
   gap: 22px;
   text-align: left;
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.6), 0 0 60px color-mix(in srgb, var(--story-acc) 22%, transparent);
 }
 
-.poster-top {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.poster-art {
-  width: 68px;
-  height: 68px;
-  border-radius: 14px;
-  object-fit: cover;
-}
-
-.poster-head h3 {
-  margin: 2px 0 0;
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-size: 32px;
-  font-weight: 400;
-}
+.poster-top { display: flex; align-items: center; gap: 14px; }
+.poster-art { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; }
+.poster-head h3 { margin: 2px 0 0; font-family: 'Instrument Serif', Georgia, serif; font-size: 34px; font-weight: 400; }
 
 .poster-stats {
   display: grid;
@@ -1008,24 +1154,9 @@ onBeforeUnmount(() => {
   gap: 14px;
 }
 
-.poster-stats div {
-  display: flex;
-  flex-direction: column;
-}
-
-.poster-stats b {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--story-acc);
-  font-variant-numeric: tabular-nums;
-}
-
-.poster-stats span {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
+.poster-stats div { display: flex; flex-direction: column; }
+.poster-stats b { font-size: 30px; font-weight: 800; color: var(--story-acc); font-variant-numeric: tabular-nums; }
+.poster-stats span { font-size: 11px; color: rgba(255, 255, 255, 0.68); text-transform: uppercase; letter-spacing: 0.08em; }
 
 .poster-foot {
   padding-top: 14px;
@@ -1033,90 +1164,15 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 13px;
 }
 
-.poster-foot span {
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.done-btn {
-  margin-top: 6px;
-}
+.poster-foot span { color: rgba(255, 255, 255, 0.62); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
 
 .finale-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 8px;
-}
-
-.story-clock {
-  width: min(560px, 100%);
-  height: 140px;
-  display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  gap: 4px;
-  align-items: end;
-  margin-top: 10px;
-}
-
-.story-clock i {
-  display: block;
-  width: 100%;
-  border-radius: 4px 4px 2px 2px;
-  background: rgba(255, 255, 255, 0.35);
-  animation: riseBar 0.65s ease both;
-  animation-delay: calc(var(--i, 0) * 18ms);
-}
-
-.story-clock i.peak {
-  background: var(--story-acc);
-}
-
-.story-clock-axis {
-  width: min(560px, 100%);
-  display: flex;
-  justify-content: space-between;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.facts-grid {
-  width: min(520px, 100%);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 10px;
-}
-
-.fact-box {
-  padding: 20px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(8px);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.fact-box b {
-  font-size: clamp(30px, 5vw, 44px);
-  font-weight: 800;
-  color: var(--story-acc);
-  font-variant-numeric: tabular-nums;
-}
-
-.fact-box span {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.72);
 }
 
 .story-foot {
@@ -1125,55 +1181,39 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.62);
   position: relative;
-  z-index: 3;
+  z-index: 4;
 }
 
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
+/* Kinetic Entrance Animations */
+.fly-1 { animation: flyUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 40ms both; }
+.fly-2 { animation: flyUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 130ms both; }
+.fly-3 { animation: flyUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 220ms both; }
+.zoom-in { animation: zoomPop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.from-left { animation: slideL 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 75ms); }
+.from-right { animation: slideR 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 75ms); }
 
-@keyframes riseBar {
-  from { transform: scaleY(0); transform-origin: bottom; }
-  to { transform: scaleY(1); transform-origin: bottom; }
-}
+@keyframes flyUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes zoomPop { from { opacity: 0; transform: scale(0.72); } to { opacity: 1; transform: scale(1); } }
+@keyframes slideL { from { opacity: 0; transform: translateX(-44px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slideR { from { opacity: 0; transform: translateX(44px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes spinDrop { from { opacity: 0; transform: scale(0.6) rotate(-14deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes stickerPop { from { opacity: 0; transform: scale(0.6) rotate(0deg); } to { opacity: 1; transform: scale(1) rotate(var(--r, 0deg)); } }
+@keyframes riseBar { from { transform: scaleY(0); transform-origin: bottom; } to { transform: scaleY(1); transform-origin: bottom; } }
+@keyframes growW { from { transform: scaleX(0); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
+@keyframes pulseOut { 0% { transform: scale(0.92); opacity: 0.55; } 100% { transform: scale(1.18); opacity: 0; } }
+@keyframes orbDrift { from { transform: translate(0, 0) scale(1); } to { transform: translate(40px, 30px) scale(1.15); } }
+@keyframes slowZoom { from { transform: scale(1); } to { transform: scale(1.12); } }
 
-@keyframes popUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.story-fade-enter-active,
-.story-fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-
-.story-fade-enter-from,
-.story-fade-leave-to {
-  opacity: 0;
-}
-
-.slide-pop-enter-active,
-.slide-pop-leave-active {
-  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.slide-pop-enter-from {
-  opacity: 0;
-  transform: translateY(16px) scale(0.98);
-}
-
-.slide-pop-leave-to {
-  opacity: 0;
-  transform: translateY(-12px) scale(0.98);
-}
+.story-fade-enter-active, .story-fade-leave-active { transition: opacity 0.3s ease; }
+.story-fade-enter-from, .story-fade-leave-to { opacity: 0; }
+.bg-fade-enter-active, .bg-fade-leave-active { transition: opacity 0.8s ease; }
+.bg-fade-enter-from, .bg-fade-leave-to { opacity: 0; }
+.cinema-swap-enter-active, .cinema-swap-leave-active { transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.cinema-swap-enter-from { opacity: 0; transform: scale(0.96) translateY(16px); }
+.cinema-swap-leave-to { opacity: 0; transform: scale(1.03) translateY(-12px); }
 
 @media (max-width: 640px) {
-  .ab-row {
-    grid-template-columns: 98px minmax(0, 1fr) 40px;
-  }
-  .story-foot span:last-child {
-    display: none;
-  }
+  .dna-row { grid-template-columns: 92px minmax(0, 1fr) 44px; }
+  .story-foot span:last-child { display: none; }
 }
 </style>
