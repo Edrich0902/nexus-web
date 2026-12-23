@@ -111,6 +111,10 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
   color: var(--acc);
 }
 
+.score {
+  white-space: nowrap;
+}
+
 @keyframes live-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.8); }
@@ -118,7 +122,7 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
 
 .match {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(88px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   min-width: 0;
