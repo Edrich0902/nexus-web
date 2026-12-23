@@ -1,10 +1,10 @@
 import http from '@lib/http'
 import type {
   AdminFailedJob,
+  AdminFailedJobDetail,
   AdminOverview,
   AdminPaginated,
   AdminPendingJob,
-  AdminRecentJob,
 } from '@/types/admin/admin'
 
 const BASE = '/api/v1/admin'
@@ -35,17 +35,15 @@ export async function getFailedJobs(
   return data
 }
 
+export async function getFailedJob(uuid: string): Promise<AdminFailedJobDetail> {
+  const { data } = await http.get<AdminFailedJobDetail>(`${BASE}/failed-jobs/${uuid}`)
+  return data
+}
+
 export async function retryFailedJob(uuid: string): Promise<void> {
   await http.post(`${BASE}/failed-jobs/${uuid}/retry`)
 }
 
 export async function forgetFailedJob(uuid: string): Promise<void> {
   await http.delete(`${BASE}/failed-jobs/${uuid}`)
-}
-
-export async function getRecentJobs(): Promise<AdminRecentJob[]> {
-  const { data } = await http.get<{ data: AdminRecentJob[] }>(
-    `${BASE}/recent-jobs`,
-  )
-  return data.data
 }

@@ -47,7 +47,6 @@ export type AdminOverview = {
     openf1?: AdminProviderHealth
   }
   server: AdminServerStats
-  telescope_url: string
   sampled_at: string
 }
 
@@ -71,12 +70,15 @@ export type AdminFailedJob = {
   failed_at: string
 }
 
-export type AdminRecentJob = {
+export type AdminFailedJobDetail = {
+  id: number
   uuid: string
+  connection: string
+  queue: string
   job_class: string
-  queue: string | null
-  status: string | null
-  created_at: string
+  exception: string
+  payload: Record<string, unknown> | null
+  failed_at: string
 }
 
 export type AdminPaginated<T> = {

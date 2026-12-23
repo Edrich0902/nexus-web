@@ -5,9 +5,9 @@ import { extractApiErrorMessage } from '@lib/api-error'
 import * as adminService from '@services/admin.service'
 import type {
   AdminFailedJob,
+  AdminFailedJobDetail,
   AdminOverview,
   AdminPendingJob,
-  AdminRecentJob,
 } from '@/types/admin/admin'
 
 export const useAdminStore = defineStore('admin', () => {
@@ -24,12 +24,11 @@ export const useAdminStore = defineStore('admin', () => {
   const failedTotal = ref(0)
   const failedPage = ref(1)
   const failedLoading = ref(false)
-  const recentJobs = ref<AdminRecentJob[]>([])
-  const recentLoading = ref(false)
+  const selectedFailedJob = ref<AdminFailedJobDetail | null>(null)
+  const selectedFailedJobLoading = ref(false)
   const actionPending = ref(false)
 
   const pendingByQueue = computed(() => overview.value?.queues ?? [])
-  const telescopeUrl = computed(() => overview.value?.telescope_url ?? null)
 
   async function loadOverview(options: { silent?: boolean } = {}): Promise<void> {
     overviewLoading.value = true
@@ -87,33 +86,48 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
-  async function loadRecentJobs(): Promise<void> {
-    recentLoading.value = true
-    try {
-      recentJobs.value = await adminService.getRecentJobs()
-    } catch (error) {
-      recentJobs.value = []
-      toast.add({
-        severity: 'error',
-        summary: 'Admin',
-        detail: extractApiErrorMessage(error, 'Could not load recent jobs.'),
-        life: 4000,
-      })
-    } finally {
-      recentLoading.value = false
-    }
-  }
-
   async function refreshAll(): Promise<void> {
     await Promise.all([
       loadOverview(),
       loadJobs(pendingPage.value),
       loadFailedJobs(failedPage.value),
-      loadRecentJobs(),
     ])
   }
 
-  async function retryFailed(uuid: string): Promise<void> {
+  let failedJobLoadSeq = 0
+
+  async function loadFailedJob(uuid: string): Promise<void> {
+    const seq = ++failedJobLoadSeq
+    selectedFailedJob.value = null
+    selectedFailedJobLoading.value = true
+    try {
+      const detail = await adminService.getFailedJob(uuid)
+      if (seq === failedJobLoadSeq) {
+        selectedFailedJob.value = detail
+      }
+    } catch (error) {
+      if (seq === failedJobLoadSeq) {
+        toast.add({
+          severity: 'error',
+          summary: 'Admin',
+          detail: extractApiErrorMessage(error, 'Could not load failed job details.'),
+          life: 4000,
+        })
+      }
+    } finally {
+      if (seq === failedJobLoadSeq) {
+        selectedFailedJobLoading.value = false
+      }
+    }
+  }
+
+  function clearSelectedFailedJob(): void {
+    failedJobLoadSeq++
+    selectedFailedJob.value = null
+    selectedFailedJobLoading.value = false
+  }
+
+  async function retryFailed(uuid: string): Promise<boolean> {
     actionPending.value = true
     try {
       await adminService.retryFailedJob(uuid)
@@ -124,6 +138,7 @@ export const useAdminStore = defineStore('admin', () => {
         life: 2500,
       })
       await refreshAll()
+      return true
     } catch (error) {
       toast.add({
         severity: 'error',
@@ -131,12 +146,13 @@ export const useAdminStore = defineStore('admin', () => {
         detail: extractApiErrorMessage(error, 'Retry failed.'),
         life: 4000,
       })
+      return false
     } finally {
       actionPending.value = false
     }
   }
 
-  async function forgetFailed(uuid: string): Promise<void> {
+  async function forgetFailed(uuid: string): Promise<boolean> {
     actionPending.value = true
     try {
       await adminService.forgetFailedJob(uuid)
@@ -147,6 +163,7 @@ export const useAdminStore = defineStore('admin', () => {
         life: 2500,
       })
       await refreshAll()
+      return true
     } catch (error) {
       toast.add({
         severity: 'error',
@@ -154,6 +171,7 @@ export const useAdminStore = defineStore('admin', () => {
         detail: extractApiErrorMessage(error, 'Forget failed.'),
         life: 4000,
       })
+      return false
     } finally {
       actionPending.value = false
     }
@@ -171,15 +189,15 @@ export const useAdminStore = defineStore('admin', () => {
     failedTotal,
     failedPage,
     failedLoading,
-    recentJobs,
-    recentLoading,
+    selectedFailedJob,
+    selectedFailedJobLoading,
     actionPending,
     pendingByQueue,
-    telescopeUrl,
     loadOverview,
     loadJobs,
     loadFailedJobs,
-    loadRecentJobs,
+    loadFailedJob,
+    clearSelectedFailedJob,
     refreshAll,
     retryFailed,
     forgetFailed,

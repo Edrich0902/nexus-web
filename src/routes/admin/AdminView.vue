@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import IndexTemplate from '@design/templates/IndexTemplate.vue'
 import type { ViewState } from '@design/templates/types'
 import NxStage from '@design/components/NxStage.vue'
@@ -13,10 +13,40 @@ import CollectionFields from '@routes/collections/CollectionFields.vue'
 import type { CollectionField } from '@routes/collections/collectionFields'
 import { formatDateTime, relativeTime } from '@lib/datetime'
 import { useAdminStore } from '@stores/admin/admin.store'
-import { diskUsed, formatBytes, formatUptime, memoryUsed, share, shortClass, statusTone } from './admin'
+import { diskUsed, formatBytes, formatUptime, memoryUsed, share, shortClass } from './admin'
 
 const admin = useAdminStore()
+const inspectOpen = ref(false)
+const inspectUuid = ref<string | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
+
+function openInspect(uuid: string): void {
+  inspectUuid.value = uuid
+  inspectOpen.value = true
+  void admin.loadFailedJob(uuid)
+}
+
+function closeInspect(): void {
+  inspectOpen.value = false
+  inspectUuid.value = null
+  admin.clearSelectedFailedJob()
+}
+
+async function retryFromInspect(uuid: string): Promise<void> {
+  if (await admin.retryFailed(uuid)) {
+    closeInspect()
+  }
+}
+
+async function forgetFromInspect(uuid: string): Promise<void> {
+  if (await admin.forgetFailed(uuid)) {
+    closeInspect()
+  }
+}
+
+const formattedPayload = computed(() =>
+  admin.selectedFailedJob?.payload ? JSON.stringify(admin.selectedFailedJob.payload, null, 2) : null,
+)
 
 onMounted(() => {
   void admin.refreshAll()
@@ -146,20 +176,6 @@ const queueOptions = computed(() => [
               <NxIcon name="refresh" :size="16" :class="iconClass" />
             </template>
           </Button>
-          <Button
-            v-if="admin.telescopeUrl"
-            as="a"
-            :href="admin.telescopeUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            rounded
-            severity="secondary"
-            label="Telescope"
-          >
-            <template #icon="{ class: iconClass }">
-              <NxIcon name="external-link" :size="16" :class="iconClass" />
-            </template>
-          </Button>
         </template>
       </NxStage>
     </template>
@@ -269,9 +285,15 @@ const queueOptions = computed(() => [
           <Column header="Failed" style="width: 11rem">
             <template #body="{ data }">{{ relativeTime(data.failed_at) }}</template>
           </Column>
-          <Column header="" style="width: 6rem">
+          <Column header="" style="width: 8rem">
             <template #body="{ data }">
               <div class="row-actions">
+                <NxIconButton
+                  icon="eye"
+                  size="sm"
+                  label="Inspect job"
+                  @click="openInspect(data.uuid)"
+                />
                 <NxIconButton
                   icon="refresh"
                   size="sm"
@@ -291,31 +313,80 @@ const queueOptions = computed(() => [
           </Column>
         </NexusDataTable>
       </NxPanel>
-
-      <NxPanel title="Recent activity · Telescope" variant="flush">
-        <NexusDataTable :value="admin.recentJobs" :loading="admin.recentLoading" empty-message="No Telescope job entries yet.">
-          <Column header="Job">
-            <template #body="{ data }">
-              <code>{{ shortClass(data.job_class) }}</code>
-            </template>
-          </Column>
-          <Column header="Queue">
-            <template #body="{ data }">
-              <NexusTableChip v-if="data.queue" :label="data.queue" tone="info" />
-              <span v-else class="quiet">—</span>
-            </template>
-          </Column>
-          <Column header="Status">
-            <template #body="{ data }">
-              <NexusTableChip :label="data.status || 'unknown'" :tone="statusTone(data.status)" />
-            </template>
-          </Column>
-          <Column header="When">
-            <template #body="{ data }">{{ relativeTime(data.created_at) }}</template>
-          </Column>
-        </NexusDataTable>
-      </NxPanel>
     </div>
+
+    <Dialog
+      v-model:visible="inspectOpen"
+      modal
+      :header="admin.selectedFailedJob ? shortClass(admin.selectedFailedJob.job_class) : 'Failed job'"
+      :style="{ width: 'min(760px, 94vw)' }"
+      @hide="admin.clearSelectedFailedJob()"
+    >
+      <div v-if="admin.selectedFailedJobLoading" class="quiet">Loading failure details…</div>
+      <div v-else-if="admin.selectedFailedJob" class="inspect">
+        <div class="inspect-meta">
+          <NexusTableChip :label="admin.selectedFailedJob.queue" tone="info" />
+          <NexusTableChip :label="admin.selectedFailedJob.connection" tone="neutral" />
+          <span class="quiet">{{ formatDateTime(admin.selectedFailedJob.failed_at) }}</span>
+        </div>
+        <div class="inspect-section">
+          <span class="inspect-label">Job class</span>
+          <code class="inspect-code">{{ admin.selectedFailedJob.job_class }}</code>
+        </div>
+        <div class="inspect-section">
+          <span class="inspect-label">UUID</span>
+          <code class="inspect-code">{{ admin.selectedFailedJob.uuid }}</code>
+        </div>
+        <div class="inspect-section">
+          <span class="inspect-label">Exception</span>
+          <pre class="inspect-pre">{{ admin.selectedFailedJob.exception }}</pre>
+        </div>
+        <div v-if="formattedPayload" class="inspect-section">
+          <span class="inspect-label">Payload</span>
+          <pre class="inspect-pre">{{ formattedPayload }}</pre>
+        </div>
+        <div class="inspect-actions">
+          <Button
+            rounded
+            severity="secondary"
+            label="Retry"
+            :disabled="admin.actionPending"
+            @click="retryFromInspect(admin.selectedFailedJob.uuid)"
+          >
+            <template #icon="{ class: iconClass }">
+              <NxIcon name="refresh" :size="16" :class="iconClass" />
+            </template>
+          </Button>
+          <Button
+            rounded
+            severity="danger"
+            outlined
+            label="Forget"
+            :disabled="admin.actionPending"
+            @click="forgetFromInspect(admin.selectedFailedJob.uuid)"
+          >
+            <template #icon="{ class: iconClass }">
+              <NxIcon name="trash" :size="16" :class="iconClass" />
+            </template>
+          </Button>
+        </div>
+      </div>
+      <div v-else class="inspect-error">
+        <p class="quiet">Could not load details for this failed job.</p>
+        <Button
+          v-if="inspectUuid"
+          rounded
+          severity="secondary"
+          label="Retry"
+          size="small"
+          @click="admin.loadFailedJob(inspectUuid)"
+        >
+          <template #icon="{ class: iconClass }">
+            <NxIcon name="refresh" :size="14" :class="iconClass" />
+          </template>
+        </Button>
+      </div>
+    </Dialog>
   </IndexTemplate>
 </template>
 
@@ -410,6 +481,67 @@ const queueOptions = computed(() => [
   display: flex;
   gap: 2px;
   justify-content: flex-end;
+}
+
+.inspect {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inspect-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspect-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspect-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.inspect-code {
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.inspect-pre {
+  margin: 0;
+  padding: 12px;
+  max-height: 280px;
+  overflow: auto;
+  border-radius: var(--r-md);
+  background: var(--bg-2, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--line);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.inspect-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.inspect-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 @media (max-width: 960px) {
