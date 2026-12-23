@@ -22,8 +22,14 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
 </script>
 
 <template>
-  <article class="row" :class="{ major: event.is_major }">
-    <span class="when">{{ eventWhen(event) }}</span>
+  <article class="row" :class="{ major: event.is_major, live: event.is_live }">
+    <span class="when">
+      <template v-if="event.is_live">
+        <span class="live-pill"><i class="live-dot" />LIVE</span>
+        <span v-if="event.live_clock" class="live-clock">{{ event.live_clock }}</span>
+      </template>
+      <template v-else>{{ eventWhen(event) }}</template>
+    </span>
 
     <div v-if="matchup" class="match">
       <span class="side home" :class="{ won: winner === 'home', lost: winner === 'away' }">
@@ -71,11 +77,52 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  color: var(--acc);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--acc);
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+
+.live-clock {
+  color: var(--ink-2);
+}
+
+.row.live .score {
+  color: var(--acc);
+}
+
+.score {
+  white-space: nowrap;
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
 }
 
 .match {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(88px, auto) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   min-width: 0;
