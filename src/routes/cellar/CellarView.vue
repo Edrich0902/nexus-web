@@ -22,6 +22,48 @@ const router = useRouter()
 
 const query = ref('')
 const searched = ref('')
+const windowFilter = ref('')
+const sortBy = ref('')
+
+type WindowStatus = 'hold' | 'approaching' | 'peak' | 'soon' | 'past' | 'unknown'
+
+function getDrinkingWindow(w: (typeof cellar.wines)[number]) {
+  const dw = w.ai_analysis?.narrative?.drinking_window
+  if (!dw) return null
+  const { start_year: start, peak_year: peak, end_year: end } = dw
+  if (start == null && peak == null && end == null) return null
+  const s = start ?? (peak != null ? peak - 2 : end! - 4)
+  const e = end ?? (peak != null ? peak + 3 : s + 5)
+  const p = peak ?? Math.round((s + e) / 2)
+  const now = new Date().getFullYear()
+  const status: WindowStatus =
+    now < s
+      ? 'hold'
+      : now > e
+        ? 'past'
+        : Math.abs(now - p) <= 1
+          ? 'peak'
+          : now < p
+            ? 'approaching'
+            : 'soon'
+  return { s, p, e, status }
+}
+
+const filteredWines = computed(() => {
+  let list = [...cellar.wines]
+  if (windowFilter.value) {
+    list = list.filter((w) => {
+      const info = getDrinkingWindow(w)
+      return (info?.status ?? 'unknown') === windowFilter.value
+    })
+  }
+  if (sortBy.value === 'peak_asc') {
+    list.sort((a, b) => (getDrinkingWindow(a)?.p ?? 9999) - (getDrinkingWindow(b)?.p ?? 9999))
+  } else if (sortBy.value === 'end_asc') {
+    list.sort((a, b) => (getDrinkingWindow(a)?.e ?? 9999) - (getDrinkingWindow(b)?.e ?? 9999))
+  }
+  return list
+})
 
 onMounted(() => {
   void cellar.loadWines()
@@ -92,7 +134,7 @@ async function submitCreate(): Promise<void> {
   }
 }
 
-const prints = computed(() => cellar.wines.map(winePrint))
+const prints = computed(() => filteredWines.value.map(winePrint))
 </script>
 
 <template>
@@ -126,6 +168,28 @@ const prints = computed(() => cellar.wines.map(winePrint))
         :debounce="350"
         @search="search"
       />
+      <select v-model="windowFilter" class="filter-select" aria-label="Filter by drinking window">
+        <option value="">All windows</option>
+        <option value="peak">At peak</option>
+        <option value="soon">Drink soon</option>
+        <option value="approaching">Approaching peak</option>
+        <option value="hold">Hold</option>
+        <option value="past">Past peak</option>
+        <option value="unknown">No window</option>
+      </select>
+      <select v-model="sortBy" class="filter-select" aria-label="Sort wines">
+        <option value="">Default order</option>
+        <option value="peak_asc">Peak year ↑</option>
+        <option value="end_asc">End year ↑</option>
+      </select>
+      <button
+        v-if="windowFilter || sortBy"
+        type="button"
+        class="filter-clear"
+        @click="windowFilter = ''; sortBy = ''"
+      >
+        Clear
+      </button>
       <span class="grow" />
       <NexusQuotaBadge :quota="analysis.quota" />
     </template>
@@ -141,9 +205,9 @@ const prints = computed(() => cellar.wines.map(winePrint))
     </template>
 
     <NxEmptyState
-      v-if="!cellar.wines.length"
-      :title="`Nothing matches “${searched}”`"
-      body="Try a producer, a region or part of the name."
+      v-if="!filteredWines.length"
+      :title="windowFilter ? 'No wines match that window' : `Nothing matches “${searched}”`"
+      body="Try a different window, producer, region or part of the name."
       icon="search"
     />
     <CollectionPrints v-else :prints="prints" :class="{ dim: cellar.winesLoading }" />
@@ -204,6 +268,34 @@ const prints = computed(() => cellar.wines.map(winePrint))
 <style scoped>
 .grow {
   flex: 1;
+}
+
+.filter-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 36px;
+  padding: 0 34px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background-color: var(--tint);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa6a0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 12px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+
+.filter-clear {
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--acc);
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
 .dim {

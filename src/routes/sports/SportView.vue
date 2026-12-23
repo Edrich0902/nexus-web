@@ -34,11 +34,14 @@ const label = computed(() => SPORT_LABELS[slug.value] ?? slug.value)
 
 const teamQuery = ref('')
 const selectedLeague = ref<string>('')
+const favoritesOnly = ref(false)
 
 watch(slug, (s) => {
   teamQuery.value = ''
   selectedLeague.value = ''
+  favoritesOnly.value = false
   void sports.loadSport(s)
+  void sports.loadFavorites()
 }, { immediate: true })
 
 const overview = computed(() => (sports.overview?.sport === slug.value ? sports.overview : null))
@@ -89,6 +92,12 @@ const nav = computed<PillNavItem[]>(() =>
 )
 
 function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string }): boolean {
+  if (favoritesOnly.value) {
+    const favLeague = sports.isFavorite('league', slug.value, e.league_name)
+    const favHome = sports.isFavorite('team', slug.value, e.home_team)
+    const favAway = sports.isFavorite('team', slug.value, e.away_team)
+    if (!favLeague && !favHome && !favAway) return false
+  }
   if (selectedLeague.value && e.league_name !== selectedLeague.value) return false
   const q = teamQuery.value.trim().toLowerCase()
   if (!q) return true
@@ -263,10 +272,18 @@ const fields = computed<CollectionField[]>(() => {
           <option v-for="lg in leagues" :key="lg.id" :value="lg.name">{{ lg.name }}</option>
         </select>
         <button
-          v-if="teamQuery || selectedLeague"
+          type="button"
+          class="filter-fav"
+          :class="{ active: favoritesOnly }"
+          @click="favoritesOnly = !favoritesOnly"
+        >
+          {{ favoritesOnly ? '★ Favorites' : '☆ Favorites' }}
+        </button>
+        <button
+          v-if="teamQuery || selectedLeague || favoritesOnly"
           type="button"
           class="filter-clear"
-          @click="teamQuery = ''; selectedLeague = ''"
+          @click="teamQuery = ''; selectedLeague = ''; favoritesOnly = false"
         >
           Clear
         </button>
@@ -313,7 +330,16 @@ const fields = computed<CollectionField[]>(() => {
         <ul class="leagues">
           <li v-for="l in leagues" :key="l.id">
             <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="22" />
-            {{ l.name }}
+            <span>{{ l.name }}</span>
+            <button
+              type="button"
+              class="league-star"
+              :class="{ active: sports.isFavorite('league', slug, l.name) }"
+              :aria-label="sports.isFavorite('league', slug, l.name) ? `Unfavorite ${l.name}` : `Favorite ${l.name}`"
+              @click="sports.toggleFavorite({ kind: 'league', sport_slug: slug, name: l.name, badge_url: l.badge_url })"
+            >
+              {{ sports.isFavorite('league', slug, l.name) ? '★' : '☆' }}
+            </button>
           </li>
         </ul>
       </section>
@@ -383,6 +409,37 @@ const fields = computed<CollectionField[]>(() => {
   color: var(--acc);
   font-size: 12.5px;
   cursor: pointer;
+}
+
+.filter-fav {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filter-fav.active {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, transparent);
+  color: var(--acc);
+}
+
+.league-star {
+  margin-left: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.league-star.active {
+  color: var(--acc);
 }
 
 .blocks {

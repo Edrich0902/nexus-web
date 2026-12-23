@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
+import { useSportsStore } from '@stores/sports/sports.store'
 import type { SportsEventSummary } from '@/types/sports/sports'
 import { eventName, eventWhen, hasMatchup, hasScore, resultLines, teamLabel } from './sports'
 
@@ -8,6 +9,8 @@ import { eventName, eventWhen, hasMatchup, hasScore, resultLines, teamLabel } fr
 const props = defineProps<{
   event: SportsEventSummary
 }>()
+
+const sports = useSportsStore()
 
 const sport = computed(() => String(props.event.sport_slug))
 const matchup = computed(() => hasMatchup(props.event))
@@ -57,6 +60,16 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
     <span class="comp">
       <span v-if="event.is_major" class="tag">{{ event.series || 'Major' }}</span>
       <span v-else>{{ event.league_name }}</span>
+      <button
+        v-if="event.home_team"
+        type="button"
+        class="fav-btn"
+        :class="{ active: sports.isFavorite('team', sport, event.home_team) }"
+        :title="sports.isFavorite('team', sport, event.home_team) ? `Unpin ${event.home_team}` : `Pin ${event.home_team}`"
+        @click.stop="sports.toggleFavorite({ kind: 'team', sport_slug: sport, name: event.home_team!, badge_url: event.home_badge_url ?? null })"
+      >
+        {{ sports.isFavorite('team', sport, event.home_team) ? '★' : '☆' }}
+      </button>
     </span>
 
     <p v-if="lines.length" class="result">{{ lines.join(' · ') }}</p>
@@ -118,6 +131,20 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
 @keyframes live-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.fav-btn {
+  margin-left: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0 3px;
+}
+
+.fav-btn.active {
+  color: var(--acc);
 }
 
 .match {
