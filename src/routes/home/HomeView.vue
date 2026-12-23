@@ -195,7 +195,7 @@ function timeLabel(iso: string): string {
       <template v-if="now.image" #visual>
         <img :src="now.image" alt="" />
       </template>
-      <template #actions>
+      <template v-if="now.actions.length" #actions>
         <RouterLink v-for="action in now.actions" :key="action.to" v-slot="{ navigate, href }" :to="action.to" custom>
           <Button
             as="a"
@@ -205,9 +205,6 @@ function timeLabel(iso: string): string {
             :severity="action.kind === 'primary' ? 'contrast' : 'secondary'"
             @click="navigate"
           />
-        </RouterLink>
-        <RouterLink v-slot="{ navigate, href }" to="/digest" custom>
-          <Button as="a" :href="href" label="Weekly recap" rounded severity="secondary" @click="navigate" />
         </RouterLink>
       </template>
     </NxStage>

@@ -16,6 +16,7 @@ import { useSpotifyStore } from '@stores/spotify/spotify.store'
 import http from '@lib/http'
 import type { SpotifyStatsRange } from '@/types/spotify/spotify'
 import ListeningNav from './ListeningNav.vue'
+import MoodTimelinePanel from './MoodTimelinePanel.vue'
 import { artistNames, audioMeters, capitalise } from './listening'
 
 const spotify = useSpotifyStore()
@@ -789,6 +790,8 @@ const habitFacts = computed(() => {
         </div>
       </div>
     </NxPanel>
+
+    <MoodTimelinePanel :range="range" class="wide" />
   </StatsTemplate>
 </template>
 
