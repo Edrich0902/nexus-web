@@ -46,9 +46,72 @@ const paused = ref(false)
 const progress = ref(0)
 const countFactor = ref(0)
 const copied = ref(false)
+const hoveredHour = ref<number | null>(null)
+const posterTilt = ref({ x: 0, y: 0 })
+const holding = ref(false)
+const showHint = ref(true)
 
 let rafId = 0
 let lastTs = 0
+let holdTimer: ReturnType<typeof setTimeout> | null = null
+let touchStartX = 0
+
+function onPointerDown(): void {
+  if (holdTimer) clearTimeout(holdTimer)
+  holdTimer = setTimeout(() => {
+    holding.value = true
+    paused.value = true
+  }, 180)
+}
+
+function onPointerUp(): void {
+  if (holdTimer) {
+    clearTimeout(holdTimer)
+    holdTimer = null
+  }
+  if (holding.value) {
+    holding.value = false
+    paused.value = false
+  }
+}
+
+function onTouchStart(e: TouchEvent): void {
+  touchStartX = e.touches[0]?.clientX ?? 0
+}
+
+function onTouchEnd(e: TouchEvent): void {
+  const endX = e.changedTouches[0]?.clientX ?? touchStartX
+  const dx = endX - touchStartX
+  if (Math.abs(dx) > 55) {
+    if (dx < 0) next()
+    else prev()
+  }
+}
+
+function onPosterMove(e: MouseEvent): void {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  const px = (e.clientX - r.left) / r.width - 0.5
+  const py = (e.clientY - r.top) / r.height - 0.5
+  posterTilt.value = { x: -py * 12, y: px * 12 }
+}
+
+function resetPosterTilt(): void {
+  posterTilt.value = { x: 0, y: 0 }
+}
+
+const confettiParticles = Array.from({ length: 24 }, (_, i) => {
+  const angle = (i / 24) * Math.PI * 2
+  const dist = 120 + (i % 4) * 55
+  return {
+    i,
+    x: `${Math.round(Math.cos(angle) * dist)}px`,
+    y: `${Math.round(Math.sin(angle) * dist)}px`,
+    rot: `${(i * 47) % 360}deg`,
+    color: ['#3ecf8e', '#fbbf24', '#f472b6', '#38bdf8', '#c084fc', '#fb7185'][i % 6],
+  }
+})
 
 const s = computed(() => props.digest.summary)
 const listening = computed(() => s.value.listening)
@@ -73,43 +136,43 @@ const periodTitle = computed(() => {
 
 const slides = computed<Slide[]>(() => {
   const list: Slide[] = [
-    { kind: 'intro', bg: 'linear-gradient(145deg, #051811, #140a21 55%, #231107)', accent: '#3ecf8e', eyebrow: periodTitle.value, beats: 1, durationMs: 4800, backdrop: topTrack.value?.album_image_url },
-    { kind: 'listening', bg: 'linear-gradient(155deg, #042519, #093525 50%, #051618)', accent: '#22e57c', eyebrow: 'Time in sound', beats: 3, durationMs: 7800, backdrop: topTrack.value?.album_image_url },
+    { kind: 'intro', bg: 'linear-gradient(145deg, #051811, #140a21 55%, #231107)', accent: '#3ecf8e', eyebrow: periodTitle.value, beats: 1, durationMs: 6500, backdrop: topTrack.value?.album_image_url },
+    { kind: 'listening', bg: 'linear-gradient(155deg, #042519, #093525 50%, #051618)', accent: '#22e57c', eyebrow: 'Time in sound', beats: 3, durationMs: 11400, backdrop: topTrack.value?.album_image_url },
   ]
   if (s.value.insights?.listening.binge_day || s.value.insights?.listening.most_replayed_in_day) {
-    list.push({ kind: 'binge', bg: 'linear-gradient(145deg, #04392b, #065f46 50%, #022019)', accent: '#34d399', eyebrow: 'Binge record', beats: 3, durationMs: 7800 })
+    list.push({ kind: 'binge', bg: 'linear-gradient(145deg, #04392b, #065f46 50%, #022019)', accent: '#34d399', eyebrow: 'Binge record', beats: 3, durationMs: 11400 })
   }
   if (listening.value.hours?.some((h) => h > 0)) {
-    list.push({ kind: 'clock', bg: 'linear-gradient(160deg, #061326, #131c4a 55%, #071e2b)', accent: '#38bdf8', eyebrow: 'Your clock', beats: 2, durationMs: 6800 })
+    list.push({ kind: 'clock', bg: 'linear-gradient(160deg, #061326, #131c4a 55%, #071e2b)', accent: '#38bdf8', eyebrow: 'Your clock', beats: 2, durationMs: 9000 })
   }
   if (listening.value.vibe) {
-    list.push({ kind: 'vibe', bg: 'linear-gradient(145deg, #2b071e, #240c3d 55%, #301109)', accent: '#f472b6', eyebrow: 'Audio DNA', beats: 2, durationMs: 7200 })
+    list.push({ kind: 'vibe', bg: 'linear-gradient(145deg, #2b071e, #240c3d 55%, #301109)', accent: '#f472b6', eyebrow: 'Audio DNA', beats: 2, durationMs: 9000 })
   }
   if (listening.value.archetype) {
-    list.push({ kind: 'archetype', bg: 'linear-gradient(145deg, #211705, #09241b 55%, #1d0e2f)', accent: '#fbbf24', eyebrow: 'Your archetype', beats: 2, durationMs: 6400, backdrop: topArtist.value?.image_url })
+    list.push({ kind: 'archetype', bg: 'linear-gradient(145deg, #211705, #09241b 55%, #1d0e2f)', accent: '#fbbf24', eyebrow: 'Your archetype', beats: 2, durationMs: 8500, backdrop: topArtist.value?.image_url })
   }
   if (topTracks.value.length) {
-    list.push({ kind: 'tracks', bg: 'linear-gradient(150deg, #1b082e, #360f2d 55%, #110a22)', accent: '#c084fc', eyebrow: 'Heavy rotation', beats: 2, durationMs: 7200, backdrop: topTrack.value?.album_image_url })
+    list.push({ kind: 'tracks', bg: 'linear-gradient(150deg, #1b082e, #360f2d 55%, #110a22)', accent: '#c084fc', eyebrow: 'Heavy rotation', beats: 2, durationMs: 9800, backdrop: topTrack.value?.album_image_url })
   }
   if (topArtists.value.length) {
-    list.push({ kind: 'artists', bg: 'linear-gradient(145deg, #291405, #380b14 55%, #140c08)', accent: '#fbbf24', eyebrow: 'On repeat', beats: 2, durationMs: 7200, backdrop: topArtist.value?.image_url })
+    list.push({ kind: 'artists', bg: 'linear-gradient(145deg, #291405, #380b14 55%, #140c08)', accent: '#fbbf24', eyebrow: 'On repeat', beats: 2, durationMs: 9800, backdrop: topArtist.value?.image_url })
   }
   if ((listening.value.unique_tracks ?? 0) > 0) {
-    list.push({ kind: 'facts', bg: 'linear-gradient(155deg, #05262a, #191038 55%, #082118)', accent: '#2dd4bf', eyebrow: 'By the numbers', beats: 1, durationMs: 5600 })
+    list.push({ kind: 'facts', bg: 'linear-gradient(155deg, #05262a, #191038 55%, #082118)', accent: '#2dd4bf', eyebrow: 'By the numbers', beats: 1, durationMs: 7500 })
   }
   if (s.value.insights?.github && (s.value.insights.github.contributions > 0 || s.value.insights.github.merged_pr_count > 0)) {
-    list.push({ kind: 'code', bg: 'linear-gradient(145deg, #11153f, #1d4ed8 55%, #0b1120)', accent: '#60a5fa', eyebrow: 'Code & ship', beats: 2, durationMs: 7200 })
+    list.push({ kind: 'code', bg: 'linear-gradient(145deg, #11153f, #1d4ed8 55%, #0b1120)', accent: '#60a5fa', eyebrow: 'Code & ship', beats: 2, durationMs: 9200 })
   }
   if (s.value.insights?.f1 && s.value.insights.f1.laps_synced > 0) {
-    list.push({ kind: 'telemetry', bg: 'linear-gradient(145deg, #3b0808, #b91c1c 55%, #170606)', accent: '#fb7185', eyebrow: 'F1 Telemetry', beats: 2, durationMs: 6800 })
+    list.push({ kind: 'telemetry', bg: 'linear-gradient(145deg, #3b0808, #b91c1c 55%, #170606)', accent: '#fb7185', eyebrow: 'F1 Telemetry', beats: 2, durationMs: 9000 })
   }
   if (s.value.sports.highlights.length || s.value.f1) {
-    list.push({ kind: 'sports', bg: 'linear-gradient(155deg, #061c2d, #0a2e22 55%, #071321)', accent: '#38bdf8', eyebrow: 'Sports & F1', beats: 2, durationMs: 7200 })
+    list.push({ kind: 'sports', bg: 'linear-gradient(155deg, #061c2d, #0a2e22 55%, #071321)', accent: '#38bdf8', eyebrow: 'Sports & F1', beats: 2, durationMs: 9800 })
   }
   if (s.value.cellar.items.length || s.value.library.items.length || s.value.github.repos.length) {
-    list.push({ kind: 'cellar', bg: 'linear-gradient(145deg, #2b0916, #2d1606 55%, #160a1d)', accent: '#fb7185', eyebrow: 'Beyond the speakers', beats: 1, durationMs: 6000 })
+    list.push({ kind: 'cellar', bg: 'linear-gradient(145deg, #2b0916, #2d1606 55%, #160a1d)', accent: '#fb7185', eyebrow: 'Beyond the speakers', beats: 1, durationMs: 8000 })
   }
-  list.push({ kind: 'finale', bg: 'linear-gradient(145deg, #061c15, #14102b 55%, #241506)', accent: '#3ecf8e', eyebrow: `${periodTitle.value} · Poster`, beats: 1, durationMs: 9000, backdrop: topTrack.value?.album_image_url })
+  list.push({ kind: 'finale', bg: 'linear-gradient(145deg, #061c15, #14102b 55%, #241506)', accent: '#3ecf8e', eyebrow: `${periodTitle.value} · Poster`, beats: 1, durationMs: 14000, backdrop: topTrack.value?.album_image_url })
   return list
 })
 
@@ -283,6 +346,8 @@ watch(
       beat.value = 0
       progress.value = 0
       paused.value = false
+      showHint.value = true
+      setTimeout(() => { showHint.value = false }, 4500)
       lastTs = 0
       resetCountUp()
       cancelAnimationFrame(rafId)
@@ -313,6 +378,12 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         :aria-label="`${periodTitle} story`"
+        :class="{ holding }"
+        @pointerdown="onPointerDown"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerUp"
+        @touchstart.passive="onTouchStart"
+        @touchend.passive="onTouchEnd"
       >
         <!-- Full-bleed drifting backdrop art -->
         <Transition name="bg-fade">
@@ -381,6 +452,11 @@ onBeforeUnmount(() => {
 
             <!-- TIME IN SOUND (3 MID-SLIDE FLIP BEATS!) -->
             <div v-else-if="activeSlide.kind === 'listening'" key="listening" class="slide center">
+              <div class="unit-ticker">
+                <span :class="{ active: beat === 0 }">Hours</span>
+                <span :class="{ active: beat === 1 }">Minutes</span>
+                <span :class="{ active: beat === 2 }">Days</span>
+              </div>
               <Transition name="flip-beat" mode="out-in">
                 <div v-if="beat === 0" key="l0" class="beat-block">
                   <p class="kicker">You lived inside sound for</p>
@@ -423,9 +499,11 @@ onBeforeUnmount(() => {
 
             <!-- LISTENING CLOCK (2 BEATS!) -->
             <div v-else-if="activeSlide.kind === 'clock'" key="clock" class="slide center">
-              <p class="kicker">{{ beat === 0 ? 'When you press play' : `${listening.night_share ?? 0}% after dark` }}</p>
+              <p class="kicker">
+                {{ hoveredHour != null ? `${String(hoveredHour).padStart(2, '0')}:00 · ${listening.hours?.[hoveredHour] ?? 0} plays` : (beat === 0 ? 'When you press play' : `${listening.night_share ?? 0}% after dark`) }}
+              </p>
               <h3 class="slide-title">Peak hour: {{ String(listening.peak_hour ?? 0).padStart(2, '0') }}:00</h3>
-              <div class="story-clock">
+              <div class="story-clock" @mouseleave="hoveredHour = null">
                 <i
                   v-for="(cnt, h) in listening.hours"
                   :key="h"
@@ -434,8 +512,9 @@ onBeforeUnmount(() => {
                     '--i': h,
                   }"
                   :class="{
-                    peak: beat === 0 ? h === listening.peak_hour : (h >= 22 || h < 5),
+                    peak: hoveredHour != null ? h === hoveredHour : (beat === 0 ? h === listening.peak_hour : (h >= 22 || h < 5)),
                   }"
+                  @mouseenter="hoveredHour = h"
                 />
               </div>
               <div class="story-clock-axis">
@@ -657,7 +736,19 @@ onBeforeUnmount(() => {
 
             <!-- FINALE POSTER -->
             <div v-else key="finale" class="slide center">
-              <div class="poster zoom-in">
+              <div class="confetti-burst" aria-hidden="true">
+                <i
+                  v-for="p in confettiParticles"
+                  :key="p.i"
+                  :style="{ '--dx': p.x, '--dy': p.y, '--rot': p.rot, background: p.color }"
+                />
+              </div>
+              <div
+                class="poster zoom-in holo"
+                :style="{ transform: `perspective(900px) rotateX(${posterTilt.x}deg) rotateY(${posterTilt.y}deg)` }"
+                @mousemove="onPosterMove"
+                @mouseleave="resetPosterTilt"
+              >
                 <div class="poster-top">
                   <img v-if="topTrack?.album_image_url" :src="topTrack.album_image_url" alt="" class="poster-art" />
                   <div class="poster-head">
@@ -701,7 +792,7 @@ onBeforeUnmount(() => {
               @click="setBeat(b - 1)"
             />
           </div>
-          <span class="hint">← → step · space pause · esc close</span>
+          <span class="hint" :class="{ fade: !showHint }">Hold to pause · swipe or ← → · space</span>
         </div>
       </div>
     </Transition>
@@ -914,6 +1005,77 @@ onBeforeUnmount(() => {
 .beat-dots { display: flex; gap: 8px; }
 .beat-dots button { width: 8px; height: 8px; padding: 0; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.28); cursor: pointer; transition: width 0.2s, background 0.2s; }
 .beat-dots button.active { width: 24px; background: var(--story-acc); }
+
+.story-foot .hint { transition: opacity 0.6s ease; }
+.story-foot .hint.fade { opacity: 0.25; }
+.story-overlay.holding .story-bars,
+.story-overlay.holding .story-head,
+.story-overlay.holding .story-foot { opacity: 0.2; transition: opacity 0.2s ease; }
+
+.unit-ticker {
+  display: inline-flex;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.unit-ticker span {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.52);
+  transition: background 0.25s, color 0.25s;
+}
+.unit-ticker span.active {
+  background: var(--story-acc);
+  color: #06140f;
+}
+
+.confetti-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  z-index: 0;
+}
+.confetti-burst i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: burst 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.poster.holo {
+  position: relative;
+  z-index: 2;
+  transition: transform 0.12s ease-out;
+  overflow: hidden;
+}
+.poster.holo::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(120deg, transparent 35%, rgba(255, 255, 255, 0.18) 50%, transparent 65%);
+  transform: translateX(-100%) rotate(15deg);
+  animation: shimmer 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes burst {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(var(--rot)); }
+}
+@keyframes shimmer {
+  0% { transform: translateX(-100%) rotate(15deg); }
+  45%, 100% { transform: translateX(120%) rotate(15deg); }
+}
 
 /* Animations */
 .fly-1 { animation: flyUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 40ms both; }
