@@ -4,7 +4,6 @@ import type {
   AdminOverview,
   AdminPaginated,
   AdminPendingJob,
-  AdminRecentJob,
 } from '@/types/admin/admin'
 
 const BASE = '/api/v1/admin'
@@ -41,11 +40,4 @@ export async function retryFailedJob(uuid: string): Promise<void> {
 
 export async function forgetFailedJob(uuid: string): Promise<void> {
   await http.delete(`${BASE}/failed-jobs/${uuid}`)
-}
-
-export async function getRecentJobs(): Promise<AdminRecentJob[]> {
-  const { data } = await http.get<{ data: AdminRecentJob[] }>(
-    `${BASE}/recent-jobs`,
-  )
-  return data.data
 }

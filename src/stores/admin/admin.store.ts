@@ -7,7 +7,6 @@ import type {
   AdminFailedJob,
   AdminOverview,
   AdminPendingJob,
-  AdminRecentJob,
 } from '@/types/admin/admin'
 
 export const useAdminStore = defineStore('admin', () => {
@@ -24,12 +23,9 @@ export const useAdminStore = defineStore('admin', () => {
   const failedTotal = ref(0)
   const failedPage = ref(1)
   const failedLoading = ref(false)
-  const recentJobs = ref<AdminRecentJob[]>([])
-  const recentLoading = ref(false)
   const actionPending = ref(false)
 
   const pendingByQueue = computed(() => overview.value?.queues ?? [])
-  const telescopeUrl = computed(() => overview.value?.telescope_url ?? null)
 
   async function loadOverview(options: { silent?: boolean } = {}): Promise<void> {
     overviewLoading.value = true
@@ -87,29 +83,11 @@ export const useAdminStore = defineStore('admin', () => {
     }
   }
 
-  async function loadRecentJobs(): Promise<void> {
-    recentLoading.value = true
-    try {
-      recentJobs.value = await adminService.getRecentJobs()
-    } catch (error) {
-      recentJobs.value = []
-      toast.add({
-        severity: 'error',
-        summary: 'Admin',
-        detail: extractApiErrorMessage(error, 'Could not load recent jobs.'),
-        life: 4000,
-      })
-    } finally {
-      recentLoading.value = false
-    }
-  }
-
   async function refreshAll(): Promise<void> {
     await Promise.all([
       loadOverview(),
       loadJobs(pendingPage.value),
       loadFailedJobs(failedPage.value),
-      loadRecentJobs(),
     ])
   }
 
@@ -171,15 +149,11 @@ export const useAdminStore = defineStore('admin', () => {
     failedTotal,
     failedPage,
     failedLoading,
-    recentJobs,
-    recentLoading,
     actionPending,
     pendingByQueue,
-    telescopeUrl,
     loadOverview,
     loadJobs,
     loadFailedJobs,
-    loadRecentJobs,
     refreshAll,
     retryFailed,
     forgetFailed,

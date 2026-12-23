@@ -13,7 +13,7 @@ import CollectionFields from '@routes/collections/CollectionFields.vue'
 import type { CollectionField } from '@routes/collections/collectionFields'
 import { formatDateTime, relativeTime } from '@lib/datetime'
 import { useAdminStore } from '@stores/admin/admin.store'
-import { diskUsed, formatBytes, formatUptime, memoryUsed, share, shortClass, statusTone } from './admin'
+import { diskUsed, formatBytes, formatUptime, memoryUsed, share, shortClass } from './admin'
 
 const admin = useAdminStore()
 let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -146,20 +146,6 @@ const queueOptions = computed(() => [
               <NxIcon name="refresh" :size="16" :class="iconClass" />
             </template>
           </Button>
-          <Button
-            v-if="admin.telescopeUrl"
-            as="a"
-            :href="admin.telescopeUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            rounded
-            severity="secondary"
-            label="Telescope"
-          >
-            <template #icon="{ class: iconClass }">
-              <NxIcon name="external-link" :size="16" :class="iconClass" />
-            </template>
-          </Button>
         </template>
       </NxStage>
     </template>
@@ -288,30 +274,6 @@ const queueOptions = computed(() => [
                 />
               </div>
             </template>
-          </Column>
-        </NexusDataTable>
-      </NxPanel>
-
-      <NxPanel title="Recent activity · Telescope" variant="flush">
-        <NexusDataTable :value="admin.recentJobs" :loading="admin.recentLoading" empty-message="No Telescope job entries yet.">
-          <Column header="Job">
-            <template #body="{ data }">
-              <code>{{ shortClass(data.job_class) }}</code>
-            </template>
-          </Column>
-          <Column header="Queue">
-            <template #body="{ data }">
-              <NexusTableChip v-if="data.queue" :label="data.queue" tone="info" />
-              <span v-else class="quiet">—</span>
-            </template>
-          </Column>
-          <Column header="Status">
-            <template #body="{ data }">
-              <NexusTableChip :label="data.status || 'unknown'" :tone="statusTone(data.status)" />
-            </template>
-          </Column>
-          <Column header="When">
-            <template #body="{ data }">{{ relativeTime(data.created_at) }}</template>
           </Column>
         </NexusDataTable>
       </NxPanel>
