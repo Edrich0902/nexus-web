@@ -19,7 +19,9 @@ type SlideKind =
   | 'listening'
   | 'binge'
   | 'clock'
+  | 'rhythm'
   | 'vibe'
+  | 'genre'
   | 'archetype'
   | 'tracks'
   | 'artists'
@@ -27,7 +29,9 @@ type SlideKind =
   | 'code'
   | 'telemetry'
   | 'sports'
+  | 'thriller'
   | 'cellar'
+  | 'nexus'
   | 'finale'
 
 interface Slide {
@@ -145,8 +149,14 @@ const slides = computed<Slide[]>(() => {
   if (listening.value.hours?.some((h) => h > 0)) {
     list.push({ kind: 'clock', bg: 'linear-gradient(160deg, #061326, #131c4a 55%, #071e2b)', accent: '#38bdf8', eyebrow: 'Your clock', beats: 2, durationMs: 9000 })
   }
+  if (listening.value.days?.some((d) => d.minutes > 0)) {
+    list.push({ kind: 'rhythm', bg: 'linear-gradient(155deg, #042b2b, #0f172a 55%, #172554)', accent: '#2dd4bf', eyebrow: 'Weekly rhythm', beats: 1, durationMs: 7800 })
+  }
   if (listening.value.vibe) {
     list.push({ kind: 'vibe', bg: 'linear-gradient(145deg, #2b071e, #240c3d 55%, #301109)', accent: '#f472b6', eyebrow: 'Audio DNA', beats: 2, durationMs: 9000 })
+  }
+  if (listening.value.top_genre) {
+    list.push({ kind: 'genre', bg: 'linear-gradient(145deg, #1d0936, #4a044e 55%, #0f172a)', accent: '#e879f9', eyebrow: 'Sound universe', beats: 1, durationMs: 7200 })
   }
   if (listening.value.archetype) {
     list.push({ kind: 'archetype', bg: 'linear-gradient(145deg, #211705, #09241b 55%, #1d0e2f)', accent: '#fbbf24', eyebrow: 'Your archetype', beats: 2, durationMs: 8500, backdrop: topArtist.value?.image_url })
@@ -169,8 +179,14 @@ const slides = computed<Slide[]>(() => {
   if (s.value.sports.highlights.length || s.value.f1) {
     list.push({ kind: 'sports', bg: 'linear-gradient(155deg, #061c2d, #0a2e22 55%, #071321)', accent: '#38bdf8', eyebrow: 'Sports & F1', beats: 2, durationMs: 9800 })
   }
+  if (s.value.insights?.sports.closest_match) {
+    list.push({ kind: 'thriller', bg: 'linear-gradient(145deg, #2c1006, #431407 55%, #111827)', accent: '#fb923c', eyebrow: 'Closest thriller', beats: 1, durationMs: 7600 })
+  }
   if (s.value.cellar.items.length || s.value.library.items.length || s.value.github.repos.length) {
     list.push({ kind: 'cellar', bg: 'linear-gradient(145deg, #2b0916, #2d1606 55%, #160a1d)', accent: '#fb7185', eyebrow: 'Beyond the speakers', beats: 1, durationMs: 8000 })
+  }
+  if (s.value.insights?.life) {
+    list.push({ kind: 'nexus', bg: 'linear-gradient(145deg, #041f1c, #0f172a 55%, #1e1b4b)', accent: '#34d399', eyebrow: 'Inside your Nexus', beats: 1, durationMs: 8000 })
   }
   list.push({ kind: 'finale', bg: 'linear-gradient(145deg, #061c15, #14102b 55%, #241506)', accent: '#3ecf8e', eyebrow: `${periodTitle.value} · Poster`, beats: 1, durationMs: 14000, backdrop: topTrack.value?.album_image_url })
   return list
@@ -629,6 +645,66 @@ onBeforeUnmount(() => {
               </Transition>
             </div>
 
+            <!-- WEEKLY RHYTHM -->
+            <div v-else-if="activeSlide.kind === 'rhythm'" key="rhythm" class="slide center">
+              <p class="kicker fly-1">Your rhythm</p>
+              <h3 class="slide-title fly-2">
+                {{ listening.peak_day ? `${listening.peak_day.day_name} hit hardest.` : 'Every day had a beat.' }}
+              </h3>
+              <p v-if="listening.peak_day" class="lead fly-3">
+                <b>{{ formatDuration(listening.peak_day.minutes) }}</b> on your biggest day of the week.
+              </p>
+              <div class="rhythm-bars">
+                <div v-for="(d, i) in listening.days" :key="d.date" class="rb-col" :style="{ '--i': i }">
+                  <div class="rb-track">
+                    <i
+                      :style="{
+                        height: d.minutes > 0 ? `${Math.max(12, Math.round((d.minutes / Math.max(1, ...listening.days.map((x) => x.minutes))) * 100))}%` : '4px',
+                      }"
+                      :class="{ peak: d.day_name === listening.peak_day?.day_name }"
+                    />
+                  </div>
+                  <span>{{ d.label }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- SOUND UNIVERSE / GENRE -->
+            <div v-else-if="activeSlide.kind === 'genre'" key="genre" class="slide center">
+              <p class="kicker fly-1">Your sound universe</p>
+              <div class="orbit-stage">
+                <div class="orbit-ring r1" />
+                <div class="orbit-ring r2" />
+                <div class="genre-core zoom-in">
+                  <span>#1 GENRE</span>
+                  <strong>{{ listening.top_genre }}</strong>
+                </div>
+              </div>
+              <p class="lead fly-2">Defining the mood across <b>{{ (listening.unique_artists ?? 0).toLocaleString() }}</b> artists.</p>
+            </div>
+
+            <!-- CLOSEST THRILLER -->
+            <div v-else-if="activeSlide.kind === 'thriller' && s.insights?.sports.closest_match" key="thriller" class="slide center">
+              <p class="kicker fly-1">Closest thriller</p>
+              <div class="mega glow zoom-in">{{ s.insights.sports.closest_match.score }}</div>
+              <h3 class="slide-title fly-2">{{ s.insights.sports.closest_match.match }}</h3>
+              <span class="f1-banner fly-3">
+                {{ s.insights.sports.closest_match.league || 'Matchday' }} · decided by <b>{{ s.insights.sports.closest_match.margin }}</b>
+              </span>
+            </div>
+
+            <!-- INSIDE YOUR NEXUS (META STATS) -->
+            <div v-else-if="activeSlide.kind === 'nexus' && s.insights?.life" key="nexus" class="slide center">
+              <p class="kicker fly-1">Inside your Nexus</p>
+              <h3 class="slide-title fly-2">Everything you tracked, in one place.</h3>
+              <div class="facts-grid">
+                <div class="fact-box tilt-l" style="--i: 0"><b>{{ s.insights.life.activity_events }}</b><span>life events</span></div>
+                <div class="fact-box tilt-r" style="--i: 1"><b>{{ s.insights.life.total_cellar }}</b><span>cellar wines</span></div>
+                <div class="fact-box tilt-r" style="--i: 2"><b>{{ s.insights.life.total_books }}</b><span>library books</span></div>
+                <div class="fact-box tilt-l" style="--i: 3"><b>{{ (s.insights.f1.laps_synced + listening.plays).toLocaleString() }}</b><span>data points</span></div>
+              </div>
+            </div>
+
             <!-- BY THE NUMBERS -->
             <div v-else-if="activeSlide.kind === 'facts'" key="facts" class="slide center">
               <p class="kicker">By the numbers</p>
@@ -971,7 +1047,18 @@ onBeforeUnmount(() => {
 .fact-box span { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255, 255, 255, 0.72); }
 
 /* Sports */
-.score-card { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.09); }
+.score-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+}
 .sc-team { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; min-width: 0; }
 .sc-team.right { justify-content: flex-end; text-align: right; }
 .sc-badge { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; }
@@ -1000,9 +1087,47 @@ onBeforeUnmount(() => {
 .poster-foot span { color: rgba(255, 255, 255, 0.62); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
 .finale-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
-/* Footer + Interactive Beat Dots */
-.story-foot { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: rgba(255, 255, 255, 0.66); position: relative; z-index: 4; }
-.beat-dots { display: flex; gap: 8px; }
+/* Footer + Truly Centered Beat Dots */
+.story-foot {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.66);
+  position: relative;
+  z-index: 4;
+}
+.story-foot > span:first-child { justify-self: start; }
+.story-foot > span.hint { justify-self: end; text-align: right; }
+.beat-dots { display: flex; gap: 8px; justify-self: center; }
+
+.rhythm-bars { width: min(500px, 100%); height: 150px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.rb-col { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.72); }
+.rb-track { width: 100%; height: 120px; display: flex; align-items: flex-end; }
+.rb-track i { width: 100%; border-radius: 10px 10px 4px 4px; background: rgba(255, 255, 255, 0.25); animation: riseBar 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i) * 60ms); }
+.rb-track i.peak { background: var(--story-acc); box-shadow: 0 0 28px color-mix(in srgb, var(--story-acc) 55%, transparent); }
+
+.orbit-stage { position: relative; width: 260px; height: 260px; display: grid; place-items: center; margin: 6px 0; }
+.orbit-ring { position: absolute; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--story-acc) 45%, transparent); }
+.orbit-ring.r1 { width: 210px; height: 210px; animation: spinSlow 18s linear infinite; }
+.orbit-ring.r2 { width: 260px; height: 260px; opacity: 0.55; animation: spinSlow 28s linear infinite reverse; }
+.genre-core {
+  padding: 28px 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--story-acc) 22%, rgba(0, 0, 0, 0.5));
+  border: 2px solid var(--story-acc);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 0 60px color-mix(in srgb, var(--story-acc) 40%, transparent);
+}
+.genre-core span { font-size: 10px; font-weight: 800; letter-spacing: 0.14em; color: var(--story-acc); }
+.genre-core strong { font-family: 'Instrument Serif', Georgia, serif; font-size: 32px; font-weight: 400; text-align: center; }
+
+@keyframes spinSlow { to { transform: rotate(360deg); } }
 .beat-dots button { width: 8px; height: 8px; padding: 0; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.28); cursor: pointer; transition: width 0.2s, background 0.2s; }
 .beat-dots button.active { width: 24px; background: var(--story-acc); }
 
