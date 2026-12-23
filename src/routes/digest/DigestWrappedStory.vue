@@ -14,7 +14,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-type SlideKind = 'intro' | 'listening' | 'clock' | 'vibe' | 'archetype' | 'tracks' | 'artists' | 'facts' | 'sports' | 'cellar' | 'finale'
+type SlideKind = 'intro' | 'listening' | 'binge' | 'clock' | 'vibe' | 'archetype' | 'tracks' | 'artists' | 'facts' | 'code' | 'telemetry' | 'sports' | 'cellar' | 'finale'
 
 interface Slide {
   kind: SlideKind
@@ -59,6 +59,9 @@ const slides = computed<Slide[]>(() => {
     { kind: 'intro', bg: 'linear-gradient(145deg, #071913, #110c1c 60%, #1d140a)', accent: '#3ecf8e', eyebrow: periodTitle.value, backdrop: topTrack.value?.album_image_url },
     { kind: 'listening', bg: 'linear-gradient(155deg, #052219, #092c22 50%, #071316)', accent: '#1ed760', eyebrow: 'Time in sound', backdrop: topTrack.value?.album_image_url },
   ]
+  if (s.value.insights?.listening.binge_day || s.value.insights?.listening.most_replayed_in_day) {
+    list.push({ kind: 'binge', bg: 'linear-gradient(145deg, #064e3b, #065f46 50%, #022c22)', accent: '#34d399', eyebrow: 'Binge record' })
+  }
   if (s.value.listening.hours?.some((h) => h > 0)) {
     list.push({ kind: 'clock', bg: 'linear-gradient(160deg, #071324, #10173a 55%, #071922)', accent: '#38bdf8', eyebrow: 'Your clock' })
   }
@@ -76,6 +79,12 @@ const slides = computed<Slide[]>(() => {
   }
   if ((s.value.listening.unique_tracks ?? 0) > 0) {
     list.push({ kind: 'facts', bg: 'linear-gradient(155deg, #062124, #171030 55%, #091d16)', accent: '#2dd4bf', eyebrow: 'By the numbers' })
+  }
+  if (s.value.insights?.github && (s.value.insights.github.contributions > 0 || s.value.insights.github.merged_pr_count > 0)) {
+    list.push({ kind: 'code', bg: 'linear-gradient(145deg, #1e1b4b, #1d4ed8 55%, #0f172a)', accent: '#60a5fa', eyebrow: 'Code & ship' })
+  }
+  if (s.value.insights?.f1 && s.value.insights.f1.laps_synced > 0) {
+    list.push({ kind: 'telemetry', bg: 'linear-gradient(145deg, #450a0a, #991b1b 55%, #180808)', accent: '#f87171', eyebrow: 'F1 Telemetry' })
   }
   if (s.value.sports.highlights.length || s.value.f1) {
     list.push({ kind: 'sports', bg: 'linear-gradient(155deg, #071926, #0a261d 55%, #08121d)', accent: '#38bdf8', eyebrow: 'Sports & F1' })
@@ -302,6 +311,40 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <!-- BINGE RECORD -->
+            <div v-else-if="activeSlide.kind === 'binge' && s.insights?.listening" key="binge" class="slide center">
+              <p class="kicker fly-1">Non-stop music</p>
+              <div class="mega zoom-in">{{ s.insights.listening.nonstop_days }}d</div>
+              <p class="lead fly-2">Longest streak: <b>{{ s.insights.listening.longest_streak_days }} consecutive days</b>.</p>
+              <div class="facts-grid">
+                <div v-if="s.insights.listening.binge_day" class="fact-box tilt-l" style="--i: 0">
+                  <b>{{ s.insights.listening.binge_day.plays }}×</b>
+                  <span>peak day ({{ s.insights.listening.binge_day.date }})</span>
+                </div>
+                <div v-if="s.insights.listening.most_replayed_in_day" class="fact-box tilt-r" style="--i: 1">
+                  <b>{{ s.insights.listening.most_replayed_in_day.plays }}×</b>
+                  <span>{{ s.insights.listening.most_replayed_in_day.track }} in 1 day</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- CODE & SHIP -->
+            <div v-else-if="activeSlide.kind === 'code' && s.insights?.github" key="code" class="slide center">
+              <p class="kicker fly-1">You built things</p>
+              <div class="mega zoom-in">{{ s.insights.github.contributions }}</div>
+              <p class="lead fly-2">contributions · <b>{{ s.insights.github.merged_pr_count }} PRs merged</b> · {{ s.insights.github.longest_streak }}d streak</p>
+              <div v-if="s.insights.github.busiest_day" class="f1-banner fly-3">
+                Busiest day: <b>{{ s.insights.github.busiest_day.date }}</b> · {{ s.insights.github.busiest_day.count }} commits
+              </div>
+            </div>
+
+            <!-- F1 TELEMETRY -->
+            <div v-else-if="activeSlide.kind === 'telemetry' && s.insights?.f1" key="telemetry" class="slide center">
+              <p class="kicker fly-1">Lights out</p>
+              <div class="mega zoom-in">{{ s.insights.f1.laps_synced.toLocaleString() }}</div>
+              <p class="lead fly-2">F1 telemetry laps synced across <b>{{ s.insights.f1.sessions_synced }} sessions</b>.</p>
+            </div>
+
             <!-- LISTENING CLOCK -->
             <div v-else-if="activeSlide.kind === 'clock'" key="clock" class="slide center">
               <p class="kicker fly-1">When you press play</p>
@@ -427,8 +470,11 @@ onBeforeUnmount(() => {
 
             <!-- SPORTS & F1 -->
             <div v-else-if="activeSlide.kind === 'sports'" key="sports" class="slide">
-              <p class="kicker fly-1">Matchday moments</p>
-              <h3 class="slide-title fly-2">{{ s.sports.count }} results logged.</h3>
+              <p class="kicker fly-1">Matchday chaos</p>
+              <h3 class="slide-title fly-2">{{ (s.insights?.sports.total_points ?? 0).toLocaleString() }} points across {{ s.sports.count }} matches.</h3>
+              <div v-if="s.insights?.sports.highest_scoring" class="f1-banner fly-3">
+                Shootout: <b>{{ s.insights.sports.highest_scoring.match }}</b> · {{ s.insights.sports.highest_scoring.score }}
+              </div>
               <div class="scores">
                 <div v-for="(ev, i) in s.sports.highlights.slice(0, 4)" :key="ev.id" class="score-card" :style="{ '--i': i }">
                   <div class="sc-team right from-left">

@@ -87,6 +87,37 @@ export type DigestArchetype = {
   tagline: string
 }
 
+export type DigestInsights = {
+  listening: {
+    nonstop_days: number
+    longest_streak_days: number
+    binge_day: { date: string; plays: number } | null
+    most_replayed_in_day: { track: string; date: string; plays: number } | null
+  }
+  sports: {
+    total_points: number
+    highest_scoring: { match: string; score: string; total: number; league: string } | null
+    closest_match: { match: string; score: string; margin: number; league: string } | null
+  }
+  f1: {
+    sessions_synced: number
+    laps_synced: number
+  }
+  github: {
+    contributions: number
+    busiest_day: { date: string; count: number } | null
+    merged_pr_count: number
+    open_pr_count: number
+    longest_streak: number
+    top_languages: { language: string; count: number }[]
+  }
+  life: {
+    activity_events: number
+    total_cellar: number
+    total_books: number
+  }
+}
+
 export type WeeklyDigestSummary = {
   listening: {
     minutes: number
@@ -129,6 +160,7 @@ export type WeeklyDigestSummary = {
     active_repos: number
     repos: DigestRepoItem[]
   }
+  insights?: DigestInsights
 }
 
 export type WeeklyDigest = {
