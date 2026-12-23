@@ -124,7 +124,7 @@ function retry(): void {
       <!-- Saturated Hero Poster -->
       <section class="poster-hero nx-rise">
         <img v-if="heroImage" :src="heroImage" alt="" class="hero-blur" aria-hidden="true" />
-        <div class="hero-mesh" aria-hidden="true" />
+        <div class="hero-dots" aria-hidden="true" />
         <div class="hero-copy">
           <span class="chip">{{ editionLabel }}</span>
           <h1 class="hero-title">{{ digest.active.headline }}</h1>
@@ -141,13 +141,14 @@ function retry(): void {
         </div>
         <div v-if="collageImages.length" class="collage" aria-hidden="true">
           <img v-for="(url, i) in collageImages" :key="url" :src="url" alt="" class="pol" :class="`p-${i}`" />
+          <span v-if="listening.top_track" class="hero-sticker">#1 {{ listening.top_track.name }}</span>
         </div>
       </section>
 
-      <!-- Full-Color Wrapped Bento Grid (Data Within The Data) -->
+      <!-- Multi-Theme Wrapped Bento Grid -->
       <section class="bento">
-        <!-- 1. EMERALD — The Binge Record -->
-        <article class="tile tile-emerald span-6 nx-rise" style="--i: 1">
+        <!-- 1. ACID LIME — The Binge Record -->
+        <article class="tile tile-acid span-6 nx-rise" style="--i: 1">
           <span class="wm">{{ insights?.listening.nonstop_days ?? 0 }}D</span>
           <span class="eyebrow">The binge record</span>
           <div class="big">{{ formatDuration(listening.minutes) }}</div>
@@ -171,9 +172,9 @@ function retry(): void {
           </div>
         </article>
 
-        <!-- 2. COBALT — Code & Ship -->
-        <article class="tile tile-cobalt span-6 nx-rise" style="--i: 2">
-          <span class="wm">{{ insights?.github.contributions ?? 0 }}</span>
+        <!-- 2. TERMINAL BLUEPRINT — Code & Ship -->
+        <article class="tile tile-terminal span-6 nx-rise" style="--i: 2">
+          <div class="term-dots"><i /><i /><i /><span>nexus://github/recap</span></div>
           <span class="eyebrow">Code &amp; ship</span>
           <div class="big">{{ insights?.github.contributions ?? 0 }} pushes</div>
           <p class="tile-copy">
@@ -181,38 +182,37 @@ function retry(): void {
             longest streak <b>{{ insights?.github.longest_streak ?? 0 }} days</b>.
           </p>
           <div v-if="insights?.github.busiest_day" class="callout">
-            Busiest coding day: <b>{{ fmtShortDate(insights.github.busiest_day.date) }}</b> — {{ insights.github.busiest_day.count }} contributions
+            $ busiest_day: <b>{{ fmtShortDate(insights.github.busiest_day.date) }}</b> ({{ insights.github.busiest_day.count }} commits)
           </div>
           <div v-if="insights?.github.top_languages.length" class="lang-pills">
             <span v-for="l in insights.github.top_languages" :key="l.language">{{ l.language }} · {{ l.count }}</span>
           </div>
         </article>
 
-        <!-- 3. CRIMSON — F1 Telemetry Engine -->
+        <!-- 3. PIT WALL CRIMSON — F1 Telemetry -->
         <article class="tile tile-red span-4 nx-rise" style="--i: 3">
-          <span class="wm">F1</span>
-          <span class="eyebrow">Telemetry synced</span>
-          <div class="big">{{ (insights?.f1.laps_synced ?? 0).toLocaleString() }}</div>
+          <div class="pit-flag" aria-hidden="true" />
+          <span class="eyebrow">Race control · Telemetry</span>
+          <div class="big italic">{{ (insights?.f1.laps_synced ?? 0).toLocaleString() }}</div>
           <p class="tile-copy">
             F1 laps crunched across <b>{{ insights?.f1.sessions_synced ?? 0 }}</b> synced sessions.
           </p>
+          <span v-if="summary.f1" class="gp-tag">{{ summary.f1.meeting_name }}</span>
         </article>
 
-        <!-- 4. AMBER — Sports Chaos -->
-        <article class="tile tile-amber span-8 nx-rise" style="--i: 4">
-          <span class="wm">{{ insights?.sports.total_points ?? 0 }}</span>
-          <span class="eyebrow">Sports chaos · {{ summary.sports.count }} matches synced</span>
-          <div class="big">{{ (insights?.sports.total_points ?? 0).toLocaleString() }} points scored</div>
-          <div class="chaos-grid">
-            <div v-if="insights?.sports.highest_scoring" class="chaos-box">
-              <span>Biggest shootout · {{ insights.sports.highest_scoring.total }} pts</span>
-              <strong>{{ insights.sports.highest_scoring.match }}</strong>
-              <b>{{ insights.sports.highest_scoring.score }}</b>
+        <!-- 4. STADIUM EMERALD — Matchday Shootout Ticket -->
+        <article class="tile tile-stadium span-8 nx-rise" style="--i: 4">
+          <div class="stadium-split">
+            <div class="stadium-left">
+              <span class="eyebrow">Matchday chaos · {{ summary.sports.count }} matches</span>
+              <div class="big">{{ (insights?.sports.total_points ?? 0).toLocaleString() }}</div>
+              <p class="tile-copy">points &amp; goals tracked across every fixture.</p>
             </div>
-            <div v-if="insights?.sports.closest_match" class="chaos-box">
-              <span>Closest thriller · margin {{ insights.sports.closest_match.margin }}</span>
-              <strong>{{ insights.sports.closest_match.match }}</strong>
-              <b>{{ insights.sports.closest_match.score }}</b>
+            <div v-if="insights?.sports.highest_scoring" class="match-ticket">
+              <span class="ticket-kicker">Biggest shootout</span>
+              <b class="ticket-score">{{ insights.sports.highest_scoring.score }}</b>
+              <strong>{{ insights.sports.highest_scoring.match }}</strong>
+              <span class="ticket-meta">{{ insights.sports.highest_scoring.league || 'Tracked Fixture' }} · {{ insights.sports.highest_scoring.total }} pts</span>
             </div>
           </div>
         </article>
@@ -222,7 +222,7 @@ function retry(): void {
           <span class="eyebrow">Heavy rotation · {{ listening.repeat_rate ?? 0 }}% repeat rate</span>
           <div v-if="topTracks.length" class="anthem-stack">
             <div v-for="(t, i) in topTracks.slice(0, 5)" :key="`${t.name}-${i}`" class="t-row" :class="{ lead: i === 0 }">
-              <span class="t-rank">{{ i + 1 }}</span>
+              <span class="t-rank">{{ String(i + 1).padStart(2, '0') }}</span>
               <img v-if="t.album_image_url" :src="t.album_image_url" alt="" class="t-art" loading="lazy" />
               <div class="t-main">
                 <strong>{{ t.name }}</strong>
@@ -254,8 +254,8 @@ function retry(): void {
           <p v-else class="tile-copy">No artist plays logged yet.</p>
         </article>
 
-        <!-- 7. FULL-WIDTH — Beyond The Speakers -->
-        <article class="tile tile-dark span-12 nx-rise" style="--i: 7">
+        <!-- 7. WARM PAPER EDITORIAL — Beyond The Speakers -->
+        <article class="tile tile-paper span-12 nx-rise" style="--i: 7">
           <div class="dark-head">
             <span class="eyebrow">Life logged · {{ insights?.life.activity_events ?? 0 }} events in Nexus</span>
             <span class="dark-meta">
@@ -398,10 +398,32 @@ function retry(): void {
   opacity: 0.42;
 }
 
-.hero-mesh {
+.hero-dots {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.14), transparent 50%);
+  background-image: radial-gradient(rgba(184, 255, 61, 0.2) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.hero-sticker {
+  position: absolute;
+  bottom: 10px;
+  left: 6%;
+  z-index: 5;
+  max-width: 220px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background: #b8ff3d;
+  color: #091206;
+  font-size: 12px;
+  font-weight: 900;
+  transform: rotate(-4deg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
 .hero-copy {
@@ -482,7 +504,7 @@ function retry(): void {
 }
 
 .tile:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px) scale(1.005);
 }
 
 .span-4 { grid-column: span 4; }
@@ -492,13 +514,92 @@ function retry(): void {
 .span-8 { grid-column: span 8; }
 .span-12 { grid-column: span 12; }
 
-.tile-emerald { background: linear-gradient(135deg, #064e3b, #059669); }
-.tile-cobalt { background: linear-gradient(135deg, #1e1b4b, #2563eb); }
-.tile-red { background: linear-gradient(135deg, #450a0a, #dc2626); }
-.tile-amber { background: linear-gradient(135deg, #78350f, #d97706); }
-.tile-plum { background: linear-gradient(135deg, #3b0764, #9333ea); }
-.tile-sunset { background: linear-gradient(135deg, #881337, #e11d48); }
-.tile-dark { background: #101715; border: 1px solid var(--line); }
+.tile-acid {
+  background: linear-gradient(145deg, #c6ff4f 0%, #6ef79a 58%, #2ae8a4 100%);
+  color: #0b140d;
+}
+.tile-acid .eyebrow { color: rgba(11, 20, 13, 0.72); }
+.tile-acid .tile-copy { color: rgba(11, 20, 13, 0.84); }
+.tile-acid .wm { color: rgba(11, 20, 13, 0.08); }
+.tile-acid .mini-stats div { background: rgba(11, 20, 13, 0.1); }
+.tile-acid .mini-stats span { color: rgba(11, 20, 13, 0.7); }
+
+.tile-terminal {
+  background: linear-gradient(155deg, #060913 0%, #0d1b3d 65%, #071429 100%);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  background-image:
+    linear-gradient(rgba(148, 197, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 197, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(155deg, #060913 0%, #0d1b3d 65%, #071429 100%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+}
+.term-dots { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(230, 241, 255, 0.65); }
+.term-dots i { width: 9px; height: 9px; border-radius: 50%; background: #ff5f56; }
+.term-dots i:nth-child(2) { background: #ffbd2e; }
+.term-dots i:nth-child(3) { background: #27c93f; }
+.term-dots span { margin-left: 6px; }
+
+.tile-red {
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.04) 0 12px, transparent 12px 24px), linear-gradient(145deg, #450a0a, #b91c1c);
+}
+.pit-flag { width: 100%; height: 10px; border-radius: 4px; background-image: linear-gradient(45deg, #fff 25%, transparent 25%), linear-gradient(-45deg, #fff 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #fff 75%), linear-gradient(-45deg, transparent 75%, #fff 75%); background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0; opacity: 0.78; }
+.big.italic { font-style: italic; }
+.gp-tag { align-self: flex-start; margin-top: auto; padding: 5px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; }
+
+.tile-stadium {
+  background: radial-gradient(circle at 80% 10%, rgba(52, 211, 153, 0.25), transparent 55%), linear-gradient(155deg, #04151f, #083024);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+}
+.stadium-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 0.95fr); gap: 20px; align-items: center; height: 100%; }
+.stadium-left { display: flex; flex-direction: column; gap: 10px; }
+.match-ticket {
+  position: relative;
+  padding: 20px 18px;
+  border-radius: 16px;
+  background: #f4f7f2;
+  color: #091a14;
+  border-top: 7px solid #10b981;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  transform: rotate(1.8deg);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+}
+.match-ticket::before, .match-ticket::after {
+  content: '';
+  position: absolute;
+  top: 52%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #06211d;
+}
+.match-ticket::before { left: -9px; }
+.match-ticket::after { right: -9px; }
+.ticket-kicker { font-size: 10px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #047857; }
+.ticket-score { font-family: 'JetBrains Mono', monospace; font-size: 38px; font-weight: 900; line-height: 1; }
+.match-ticket strong { font-family: 'Instrument Serif', Georgia, serif; font-size: 22px; line-height: 1.05; }
+.ticket-meta { font-size: 11px; font-weight: 700; opacity: 0.68; }
+
+.tile-plum { background: linear-gradient(135deg, #2e074f, #7e22ce); }
+.tile-sunset { background: linear-gradient(135deg, #be123c, #f97316); }
+
+.tile-paper {
+  background: linear-gradient(150deg, #f6f0e2 0%, #efe4cf 100%);
+  color: #161411;
+}
+.tile-paper .eyebrow { color: #c2410c; }
+.tile-paper .dark-meta { color: rgba(22, 20, 17, 0.65); }
+.tile-paper .life-card {
+  background: #fffdf8;
+  border: 1px solid rgba(22, 20, 17, 0.12);
+  color: #161411;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+.tile-paper .life-img { background: #efe9df; }
+.tile-paper .life-txt span { color: #c2410c; }
 
 .wm {
   position: absolute;
@@ -753,7 +854,7 @@ function retry(): void {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 1024px) {
-  .poster-hero { grid-template-columns: minmax(0, 1fr); }
+  .poster-hero, .stadium-split { grid-template-columns: minmax(0, 1fr); }
   .collage { display: none; }
   .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; }
   .mini-stats, .chaos-grid { grid-template-columns: minmax(0, 1fr); }
