@@ -2,19 +2,23 @@
 import { computed, onMounted } from 'vue'
 import IndexTemplate from '@design/templates/IndexTemplate.vue'
 import type { ViewState } from '@design/templates/types'
+import { usePaletteAmbient } from '@design/usePaletteAmbient'
 import NxStage from '@design/components/NxStage.vue'
 import NxPanel from '@design/components/NxPanel.vue'
 import NxEmptyState from '@design/components/NxEmptyState.vue'
 import NxIcon from '@design/components/NxIcon.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import type { CollectionField } from '@routes/collections/collectionFields'
-import { useDigestStore } from '@stores/digest/digest.store'
+import { useDigestStore, type DigestMode } from '@stores/digest/digest.store'
 
 const digest = useDigestStore()
 
 onMounted(() => {
   void digest.loadIndex()
 })
+
+const heroImage = computed(() => digest.active?.summary.listening.top_track?.album_image_url ?? null)
+usePaletteAmbient(() => heroImage.value)
 
 const state = computed<ViewState>(() => {
   if (digest.loading && !digest.active) return 'loading'
@@ -24,6 +28,23 @@ const state = computed<ViewState>(() => {
 
 const summary = computed(() => digest.active?.summary ?? null)
 
+const modes: { id: DigestMode; label: string }[] = [
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'year', label: 'Year' },
+]
+
+const periodPills = computed(() => {
+  if (digest.mode === 'week') return digest.weeks.map((w) => ({ key: w.week_start, label: w.label }))
+  if (digest.mode === 'month') return digest.months
+  return digest.years
+})
+
+const topTracks = computed(() => summary.value?.listening.top_tracks ?? (summary.value?.listening.top_track ? [summary.value.listening.top_track] : []))
+const topArtists = computed(() => summary.value?.listening.top_artists ?? (summary.value?.listening.top_artist ? [summary.value.listening.top_artist] : []))
+
+const maxArtistPlays = computed(() => Math.max(1, ...topArtists.value.map((a) => a.plays)))
+
 function formatDuration(minutes: number): string {
   if (minutes < 60) return `${minutes}m`
   const h = Math.floor(minutes / 60)
@@ -32,14 +53,24 @@ function formatDuration(minutes: number): string {
 }
 
 const eyebrow = computed(() => {
-  if (!digest.active) return 'Weekly recap'
-  return `Week ${digest.active.iso_week} · ${digest.active.label}`
+  if (!digest.active) return 'Recap'
+  if (digest.mode === 'week' && digest.active.iso_week) return `Week ${digest.active.iso_week} · ${digest.active.label}`
+  if (digest.mode === 'month') return `Month in review · ${digest.active.label}`
+  return `Year in review · ${digest.active.label}`
+})
+
+const stageTitle = computed(() => {
+  const headline = digest.active?.headline || 'Your recap'
+  const words = headline.trim().split(' ')
+  if (words.length <= 2) return { title: headline, accent: '' }
+  const accent = words.pop() ?? ''
+  return { title: words.join(' '), accent }
 })
 
 const lede = computed(() => {
   const s = summary.value
-  if (!s) return 'Your week across music, sports, cellar, library and code.'
-  const parts = [`${formatDuration(s.listening.minutes)} listened (${s.listening.plays} plays)`]
+  if (!s) return 'Music, sports, cellar, library and code — gathered into one edition.'
+  const parts = [`${formatDuration(s.listening.minutes)} listened (${s.listening.plays.toLocaleString()} plays)`]
   if (s.cellar.tastings_count) parts.push(`${s.cellar.tastings_count} tastings`)
   if (s.sports.count) parts.push(`${s.sports.count} sports results`)
   if (s.library.count) parts.push(`${s.library.count} books`)
@@ -54,11 +85,12 @@ const fields = computed<CollectionField[]>(() => {
     {
       key: 'listening',
       label: 'Listened',
-      aside: delta != null ? `${delta >= 0 ? '+' : ''}${delta}%` : undefined,
+      aside: digest.mode === 'week' && delta != null ? `${delta >= 0 ? '+' : ''}${delta}%` : undefined,
       value: formatDuration(s.listening.minutes),
-      sub: `${s.listening.plays} plays`,
+      sub: `${s.listening.plays.toLocaleString()} plays`,
       variant: 'solid',
       span: 3,
+      imageUrl: heroImage.value ?? undefined,
     },
     {
       key: 'cellar',
@@ -87,17 +119,16 @@ const fields = computed<CollectionField[]>(() => {
   ]
 })
 
-const maxDayMinutes = computed(() => {
-  const days = summary.value?.listening.days ?? []
-  return Math.max(1, ...days.map((d) => d.minutes))
-})
+const maxDayMinutes = computed(() => Math.max(1, ...(summary.value?.listening.days ?? []).map((d) => d.minutes)))
+
+function selectPeriod(key: string): void {
+  if (digest.mode === 'week') void digest.loadWeek(key)
+  else void digest.loadPeriod(digest.mode, key)
+}
 
 function retry(): void {
-  if (digest.selectedWeek) {
-    void digest.loadWeek(digest.selectedWeek)
-  } else {
-    void digest.loadIndex()
-  }
+  if (digest.selectedKey) selectPeriod(digest.selectedKey)
+  else void digest.loadIndex()
 }
 </script>
 
@@ -105,19 +136,30 @@ function retry(): void {
   <IndexTemplate :state="state">
     <template #stage>
       <NxStage
-        size="compact"
         :eyebrow="eyebrow"
-        :title="digest.active?.headline || 'Weekly recap'"
+        :title="stageTitle.title"
+        :accent="stageTitle.accent"
         :lede="lede"
       >
+        <template v-if="heroImage" #visual>
+          <img :src="heroImage" alt="" class="hero-art" />
+        </template>
         <template #actions>
-          <Button
-            rounded
-            severity="secondary"
-            label="Refresh"
-            :loading="digest.loading"
-            @click="retry"
-          >
+          <div class="mode-switch" role="tablist" aria-label="Recap period type">
+            <button
+              v-for="m in modes"
+              :key="m.id"
+              type="button"
+              role="tab"
+              :aria-selected="digest.mode === m.id"
+              class="mode-btn"
+              :class="{ active: digest.mode === m.id }"
+              @click="digest.switchMode(m.id)"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+          <Button rounded severity="secondary" label="Refresh" :loading="digest.loading" @click="retry">
             <template #icon="{ class: iconClass }">
               <NxIcon name="refresh" :size="16" :class="iconClass" />
             </template>
@@ -127,33 +169,28 @@ function retry(): void {
     </template>
 
     <template #error>
-      <NxEmptyState
-        title="Could not load weekly recap"
-        :body="digest.error || 'Try again in a moment.'"
-        icon="close"
-        tone="error"
-      >
+      <NxEmptyState title="Could not load recap" :body="digest.error || 'Try again in a moment.'" icon="close" tone="error">
         <Button label="Retry" rounded severity="secondary" @click="retry" />
       </NxEmptyState>
     </template>
 
     <template v-if="summary" #fields>
-      <CollectionFields section="home" :fields="fields" />
+      <CollectionFields section="listening" :fields="fields" />
     </template>
 
     <div v-if="summary" class="digest">
-      <div v-if="digest.weeks.length" class="weeks" role="tablist" aria-label="Select week">
+      <div v-if="periodPills.length" class="periods nx-rise" role="tablist" aria-label="Select period">
         <button
-          v-for="w in digest.weeks"
-          :key="w.week_start"
+          v-for="p in periodPills"
+          :key="p.key"
           type="button"
           role="tab"
-          :aria-selected="digest.selectedWeek === w.week_start"
-          class="week-pill"
-          :class="{ active: digest.selectedWeek === w.week_start }"
-          @click="digest.loadWeek(w.week_start)"
+          :aria-selected="digest.selectedKey === p.key"
+          class="period-pill"
+          :class="{ active: digest.selectedKey === p.key }"
+          @click="selectPeriod(p.key)"
         >
-          {{ w.label }}
+          {{ p.label }}
         </button>
       </div>
 
@@ -163,24 +200,28 @@ function retry(): void {
       </div>
 
       <div class="grid">
-        <NxPanel title="Listening">
-          <div class="listen-head">
-            <div>
-              <div class="big-stat">{{ formatDuration(summary.listening.minutes) }}</div>
-              <div class="sub">{{ summary.listening.plays }} plays</div>
-            </div>
-            <div v-if="summary.listening.peak_day" class="peak">
-              <div class="sub">Peak day</div>
-              <div class="peak-val">{{ summary.listening.peak_day.day_name }} · {{ summary.listening.peak_day.minutes }}m</div>
+        <!-- Top Tracks with real album covers -->
+        <NxPanel title="Heavy rotation" class="nx-rise" style="--i: 1">
+          <div v-if="topTracks.length" class="track-list">
+            <div v-for="(t, i) in topTracks" :key="`${t.name}-${i}`" class="track-row" :style="{ '--i': i }">
+              <span class="rank">{{ String(i + 1).padStart(2, '0') }}</span>
+              <img v-if="t.album_image_url" :src="t.album_image_url" alt="" class="art" loading="lazy" />
+              <span v-else class="art art-fallback"><NxIcon name="music" :size="16" /></span>
+              <div class="row-main">
+                <strong class="truncate">{{ t.name }}</strong>
+                <span class="sub truncate">{{ t.artist }}</span>
+              </div>
+              <span class="plays">{{ t.plays }}×</span>
             </div>
           </div>
+          <p v-else class="quiet">No plays logged in this period.</p>
 
-          <div class="day-bars" role="img" aria-label="Daily listening minutes">
-            <div v-for="day in summary.listening.days" :key="day.date" class="day-col">
+          <div v-if="digest.mode === 'week' && summary.listening.days.length" class="day-bars" role="img" aria-label="Daily listening minutes">
+            <div v-for="(day, i) in summary.listening.days" :key="day.date" class="day-col" :style="{ '--i': i }">
               <div class="day-track">
                 <i
                   class="day-fill"
-                  :style="{ height: day.minutes > 0 ? `${Math.max(8, Math.round((day.minutes / maxDayMinutes) * 100))}%` : '4px' }"
+                  :style="{ height: day.minutes > 0 ? `${Math.max(10, Math.round((day.minutes / maxDayMinutes) * 100))}%` : '4px' }"
                   :class="{ empty: day.minutes === 0 }"
                   :title="`${day.day_name}: ${day.minutes}m (${day.plays} plays)`"
                 />
@@ -188,79 +229,90 @@ function retry(): void {
               <span class="day-label">{{ day.label }}</span>
             </div>
           </div>
-
-          <div class="tops">
-            <div class="top-item">
-              <span class="sub">Top track</span>
-              <strong v-if="summary.listening.top_track" class="truncate">{{ summary.listening.top_track.name }}</strong>
-              <span v-if="summary.listening.top_track" class="sub truncate">
-                {{ summary.listening.top_track.artist }} · {{ summary.listening.top_track.plays }}×
-              </span>
-              <span v-else class="sub">—</span>
-            </div>
-            <div class="top-item">
-              <span class="sub">Top artist</span>
-              <strong v-if="summary.listening.top_artist" class="truncate">{{ summary.listening.top_artist.name }}</strong>
-              <span v-if="summary.listening.top_artist" class="sub truncate">
-                {{ summary.listening.top_artist.plays }} plays · {{ summary.listening.top_artist.minutes }}m
-              </span>
-              <span v-else class="sub">—</span>
-            </div>
-          </div>
         </NxPanel>
 
-        <NxPanel title="Sports & F1">
-          <div v-if="summary.sports.highlights.length" class="rows">
-            <div v-for="ev in summary.sports.highlights" :key="ev.id" class="row">
-              <div class="row-main">
-                <div class="row-title">
-                  <span v-if="ev.starred" class="star" aria-label="Favorite team">★</span>
-                  {{ ev.home_team }} vs {{ ev.away_team }}
+        <!-- Top Artists with circular avatars -->
+        <NxPanel title="Top artists" class="nx-rise" style="--i: 2">
+          <div v-if="topArtists.length" class="artist-list">
+            <div v-for="(a, i) in topArtists" :key="`${a.name}-${i}`" class="artist-row" :style="{ '--i': i }">
+              <img v-if="a.image_url" :src="a.image_url" alt="" class="avatar" loading="lazy" />
+              <span v-else class="avatar avatar-fallback">{{ a.name.slice(0, 1).toUpperCase() }}</span>
+              <div class="artist-main">
+                <div class="artist-top">
+                  <strong class="truncate">{{ a.name }}</strong>
+                  <span class="sub">{{ a.plays }}× · {{ a.minutes }}m</span>
                 </div>
-                <div class="sub">{{ ev.league_name || ev.sport_slug }}</div>
+                <div class="meter-track">
+                  <i class="meter-fill" :style="{ width: `${Math.max(6, Math.round((a.plays / maxArtistPlays) * 100))}%` }" />
+                </div>
               </div>
-              <div class="score">{{ ev.home_score }} – {{ ev.away_score }}</div>
             </div>
           </div>
-          <p v-else class="quiet">No completed results recorded this week.</p>
+          <p v-else class="quiet">No artists logged in this period.</p>
+        </NxPanel>
 
-          <div v-if="summary.f1" class="f1-box">
-            <strong>{{ summary.f1.meeting_name }}</strong>
-            <span class="sub">{{ summary.f1.sessions_count }} sessions{{ summary.f1.replay_ready ? ' · Replay ready' : '' }}</span>
+        <!-- Sports & F1 with team badges -->
+        <NxPanel title="Sports & F1" class="nx-rise" style="--i: 3">
+          <div v-if="summary.sports.highlights.length" class="sports-list">
+            <div v-for="ev in summary.sports.highlights" :key="ev.id" class="sport-row">
+              <div class="team home">
+                <span class="truncate">{{ ev.home_team }}</span>
+                <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="badge" loading="lazy" />
+              </div>
+              <div class="score-pill" :class="{ starred: ev.starred }">
+                <span v-if="ev.starred" class="star" aria-label="Favorite team">★</span>
+                {{ ev.home_score }} – {{ ev.away_score }}
+              </div>
+              <div class="team away">
+                <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="badge" loading="lazy" />
+                <span class="truncate">{{ ev.away_team }}</span>
+              </div>
+            </div>
+          </div>
+          <p v-else class="quiet">No completed results recorded in this period.</p>
+
+          <div v-if="summary.f1" class="f1-card">
+            <NxIcon name="f1" :size="16" />
+            <div class="row-main">
+              <strong>{{ summary.f1.meeting_name }}</strong>
+              <span class="sub">{{ summary.f1.sessions_count }} sessions{{ summary.f1.replay_ready ? ' · Replay ready' : '' }}</span>
+            </div>
           </div>
         </NxPanel>
 
-        <NxPanel title="Cellar & Kitchen">
-          <div v-if="summary.cellar.items.length" class="stack-list">
-            <div v-for="(item, idx) in summary.cellar.items" :key="`${item.tag}-${idx}`" class="card-item">
-              <div class="card-top">
-                <strong>{{ item.name }}</strong>
-                <span class="tag">{{ item.tag }}</span>
+        <!-- Cellar & Library with real photos & book covers -->
+        <NxPanel title="Cellar, Library & Code" class="nx-rise" style="--i: 4">
+          <div v-if="summary.cellar.items.length || summary.library.items.length || summary.github.repos.length" class="media-list">
+            <div v-for="(item, idx) in summary.cellar.items" :key="`c-${idx}`" class="media-row">
+              <img v-if="item.image_url" :src="item.image_url" alt="" class="thumb" loading="lazy" />
+              <span v-else class="thumb thumb-fallback"><NxIcon name="cellar" :size="16" /></span>
+              <div class="row-main">
+                <strong class="truncate">{{ item.name }}</strong>
+                <span class="sub truncate">{{ item.note }}</span>
               </div>
-              <div class="sub">{{ item.note }}</div>
+              <span class="tag">{{ item.tag }}</span>
             </div>
-          </div>
-          <p v-else class="quiet">No tastings or new bottles logged this week.</p>
-        </NxPanel>
 
-        <NxPanel title="Library & Code">
-          <div v-if="summary.library.items.length || summary.github.repos.length" class="stack-list">
-            <div v-for="book in summary.library.items" :key="book.title" class="card-item">
-              <div class="card-top">
-                <strong>{{ book.title }}</strong>
-                <span class="tag">{{ book.status }}</span>
+            <div v-for="book in summary.library.items" :key="`b-${book.title}`" class="media-row">
+              <img v-if="book.image_url" :src="book.image_url" alt="" class="thumb cover" loading="lazy" />
+              <span v-else class="thumb cover thumb-fallback"><NxIcon name="library" :size="16" /></span>
+              <div class="row-main">
+                <strong class="truncate">{{ book.title }}</strong>
+                <span class="sub">{{ book.rating ? `Rated ${book.rating}/5` : book.status }}</span>
               </div>
-              <div v-if="book.rating" class="sub">Rated {{ book.rating }}/5</div>
+              <span class="tag">{{ book.status }}</span>
             </div>
-            <div v-for="repo in summary.github.repos" :key="repo.full_name" class="card-item">
-              <div class="card-top">
-                <strong>{{ repo.full_name }}</strong>
-                <span class="tag">Code</span>
+
+            <div v-for="repo in summary.github.repos" :key="`r-${repo.full_name}`" class="media-row">
+              <span class="thumb thumb-fallback"><NxIcon name="code" :size="16" /></span>
+              <div class="row-main">
+                <strong class="truncate">{{ repo.full_name }}</strong>
+                <span class="sub">{{ repo.language || 'Repository' }}</span>
               </div>
-              <div v-if="repo.language" class="sub">{{ repo.language }}</div>
+              <span class="tag">Code</span>
             </div>
           </div>
-          <p v-else class="quiet">No reading updates or repo pushes this week.</p>
+          <p v-else class="quiet">Nothing logged across cellar, library or code yet.</p>
         </NxPanel>
       </div>
     </div>
@@ -268,39 +320,81 @@ function retry(): void {
 </template>
 
 <style scoped>
+.hero-art {
+  border-radius: var(--r-xl);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  transition: transform 0.6s var(--ease);
+}
+
+.hero-art:hover {
+  transform: scale(1.03) rotate(-1deg);
+}
+
+.mode-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+}
+
+.mode-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.mode-btn:focus-visible,
+.period-pill:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.mode-btn.active {
+  background: var(--acc);
+  color: var(--bg);
+  font-weight: 600;
+}
+
 .digest {
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
-.weeks {
+.periods {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.week-pill {
+.period-pill {
   border: 1px solid var(--line);
-  background: transparent;
+  background: var(--tint);
   color: var(--ink-2);
   border-radius: 999px;
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition: all 0.2s var(--ease);
 }
 
-.week-pill:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
+.period-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
 }
 
-.week-pill.active {
-  background: var(--acc);
+.period-pill.active {
+  background: var(--tint-2);
   border-color: var(--acc);
-  color: var(--ink-on-acc, #0c1b17);
-  font-weight: 600;
+  color: var(--ink);
 }
 
 .inline-error {
@@ -311,7 +405,6 @@ function retry(): void {
   padding: 12px 16px;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--bad) 14%, transparent);
-  font-size: 14px;
 }
 
 .grid {
@@ -320,47 +413,118 @@ function retry(): void {
   gap: 16px;
 }
 
-.listen-head {
+.track-list,
+.artist-list,
+.media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.track-row,
+.artist-row,
+.media-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: var(--r-md);
+  background: var(--tint);
+  transition: transform 0.2s var(--ease), background 0.2s;
+}
+
+.track-row:hover,
+.artist-row:hover,
+.media-row:hover {
+  background: var(--tint-2);
+  transform: translateX(3px);
+}
+
+.rank {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--ink-3);
+  width: 20px;
+}
+
+.art,
+.thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.thumb.cover {
+  width: 34px;
+  height: 48px;
+  border-radius: 6px;
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.art-fallback,
+.avatar-fallback,
+.thumb-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--tint-2);
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+.row-main,
+.artist-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.artist-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 8px;
+  font-size: 13.5px;
 }
 
-.big-stat {
-  font-size: 28px;
-  font-weight: 700;
+.meter-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--acc);
+  transition: width 0.55s var(--ease);
+}
+
+.plays {
   font-variant-numeric: tabular-nums;
-}
-
-.peak {
-  text-align: right;
-}
-
-.peak-val {
   font-size: 13px;
   font-weight: 600;
-}
-
-.sub {
-  color: var(--ink-3);
-  font-size: 12.5px;
-}
-
-.quiet {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 14px;
+  color: var(--ink-2);
 }
 
 .day-bars {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  padding: 14px 0;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
 
 .day-col {
@@ -372,7 +536,7 @@ function retry(): void {
 
 .day-track {
   width: 100%;
-  height: 84px;
+  height: 76px;
   display: flex;
   align-items: flex-end;
 }
@@ -382,108 +546,78 @@ function retry(): void {
   width: 100%;
   border-radius: 6px 6px 2px 2px;
   background: var(--acc);
+  transition: height 0.5s var(--ease);
 }
 
 .day-fill.empty {
   background: var(--line);
 }
 
-.day-label {
+.day-label,
+.sub {
   font-size: 12px;
   color: var(--ink-3);
 }
 
-.tops {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.top-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rows {
-  display: flex;
-  flex-direction: column;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.row:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-
-.row-main {
-  min-width: 0;
-}
-
-.row-title {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.star {
-  color: var(--acc);
-  margin-right: 4px;
-}
-
-.score {
-  font-family: var(--font-mono, monospace);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.f1-box {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.stack-list {
+.sports-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.card-item {
+.sport-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: var(--r-md);
-  border: 1px solid var(--line);
+  background: var(--tint);
 }
 
-.card-top {
+.team {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.team.home {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.badge {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.score-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--tint-2);
+  font-family: var(--font-mono, monospace);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.score-pill.starred {
+  color: var(--acc);
+}
+
+.f1-card {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
 }
 
 .tag {
@@ -492,6 +626,19 @@ function retry(): void {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 14px;
 }
 
 @media (max-width: 960px) {

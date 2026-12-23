@@ -46,6 +46,12 @@ const routes: RouteRecordRaw[] = [
     meta: handleMeta(true, true, 'Weekly Recap'),
   },
   {
+    path: '/goals',
+    name: 'goals',
+    component: () => import('@routes/goals/GoalsView.vue'),
+    meta: handleMeta(true, true, 'Goals'),
+  },
+  {
     path: '/spotify',
     name: 'spotify',
     component: () => import('@routes/spotify/SpotifyView.vue'),

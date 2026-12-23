@@ -207,7 +207,10 @@ function timeLabel(iso: string): string {
           />
         </RouterLink>
         <RouterLink v-slot="{ navigate, href }" to="/digest" custom>
-          <Button as="a" :href="href" label="Weekly recap" rounded severity="secondary" @click="navigate" />
+          <Button as="a" :href="href" label="Recap" rounded severity="secondary" @click="navigate" />
+        </RouterLink>
+        <RouterLink v-slot="{ navigate, href }" to="/goals" custom>
+          <Button as="a" :href="href" label="Goals" rounded severity="secondary" @click="navigate" />
         </RouterLink>
       </template>
     </NxStage>

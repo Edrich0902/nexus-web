@@ -4,6 +4,11 @@ export type DigestWeekRef = {
   label: string
 }
 
+export type DigestPeriodRef = {
+  key: string
+  label: string
+}
+
 export type DigestListeningDay = {
   date: string
   label: string
@@ -12,12 +17,30 @@ export type DigestListeningDay = {
   plays: number
 }
 
+export type DigestTopTrack = {
+  name: string
+  artist: string
+  album_image_url?: string | null
+  plays: number
+}
+
+export type DigestTopArtist = {
+  spotify_id?: string | null
+  name: string
+  image_url?: string | null
+  plays: number
+  minutes: number
+}
+
 export type DigestSportHighlight = {
   id: number
   sport_slug: string
   league_name: string
   home_team: string
   away_team: string
+  home_badge_url?: string | null
+  away_badge_url?: string | null
+  league_badge_url?: string | null
   home_score: number
   away_score: number
   event_date: string
@@ -36,12 +59,14 @@ export type DigestCellarItem = {
   tag: string
   name: string
   note: string
+  image_url?: string | null
 }
 
 export type DigestLibraryItem = {
   title: string
   status: string
   rating: number | null
+  image_url?: string | null
 }
 
 export type DigestRepoItem = {
@@ -57,8 +82,10 @@ export type WeeklyDigestSummary = {
     delta_percent: number | null
     peak_day: { day_name: string; minutes: number } | null
     days: DigestListeningDay[]
-    top_track: { name: string; artist: string; plays: number } | null
-    top_artist: { name: string; plays: number; minutes: number } | null
+    top_track: DigestTopTrack | null
+    top_artist: DigestTopArtist | null
+    top_tracks?: DigestTopTrack[]
+    top_artists?: DigestTopArtist[]
   }
   sports: {
     count: number
@@ -82,9 +109,11 @@ export type WeeklyDigestSummary = {
 }
 
 export type WeeklyDigest = {
-  week_start: string
-  week_end: string
-  iso_week: number
+  week_start?: string
+  week_end?: string
+  iso_week?: number
+  period_type?: 'month' | 'year'
+  period_key?: string
   label: string
   headline: string
   summary: WeeklyDigestSummary
@@ -94,4 +123,9 @@ export type WeeklyDigest = {
 export type WeeklyDigestIndex = {
   active: WeeklyDigest
   weeks: DigestWeekRef[]
+}
+
+export type DigestPeriodsIndex = {
+  months: DigestPeriodRef[]
+  years: DigestPeriodRef[]
 }
