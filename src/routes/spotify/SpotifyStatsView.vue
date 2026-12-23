@@ -776,15 +776,13 @@ const habitFacts = computed(() => {
 
     <NxPanel v-if="yearlyRecap.length" v-reveal title="Year by year" class="wide">
       <div class="seg-rows">
-        <div v-for="(yr, i) in yearlyRecap" :key="yr.year" class="seg-row" :style="{ '--i': i }">
-          <span class="seg-left" style="min-width: 60px">
-            <b>{{ yr.year }}</b>
-          </span>
+        <div v-for="(yr, i) in yearlyRecap" :key="yr.year" class="seg-row yr-row" :style="{ '--i': i }">
+          <span class="yr-label"><b>{{ yr.year }}</b></span>
           <span class="yr-track">
             <i class="yr-fill" :style="{ width: `${Math.max(4, Math.round((yr.minutes / maxYearMinutes) * 100))}%` }" />
           </span>
-          <span class="seg-right">
-            <span v-if="yr.top_artist" class="ms-sub">{{ yr.top_artist.name }}</span>
+          <span class="seg-right yr-meta">
+            <span v-if="yr.top_artist" class="ms-sub yr-artist">{{ yr.top_artist.name }}</span>
             <span>{{ yr.plays.toLocaleString() }}×</span>
             <span class="seg-pct">{{ yr.minutes.toLocaleString() }}m</span>
           </span>
@@ -1176,13 +1174,30 @@ const habitFacts = computed(() => {
   color: var(--ink-2);
 }
 
+.yr-row {
+  display: grid;
+  grid-template-columns: 52px minmax(80px, 1fr) minmax(180px, 280px);
+  align-items: center;
+  gap: 12px;
+}
+
 .yr-track {
-  flex: 1;
+  width: 100%;
   height: 8px;
   border-radius: 999px;
   background: var(--tint);
-  margin: 0 14px;
   overflow: hidden;
+}
+
+.yr-meta {
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.yr-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .yr-fill {

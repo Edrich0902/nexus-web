@@ -111,11 +111,26 @@ export const useSportsStore = defineStore('sports', () => {
     }
   }
 
+  let favoritesVersion = 0
+  let favoritesLoaded = false
+
   async function loadFavorites(): Promise<void> {
+    const version = ++favoritesVersion
     try {
-      favorites.value = await sportsService.getFavorites()
-    } catch {
-      // Keep existing favorites intact on transient errors.
+      const next = await sportsService.getFavorites()
+      if (version === favoritesVersion) {
+        favorites.value = next
+        favoritesLoaded = true
+      }
+    } catch (error) {
+      if (!favoritesLoaded) {
+        toast.add({
+          severity: 'error',
+          summary: 'Sports',
+          detail: extractApiErrorMessage(error, 'Could not load favorites.'),
+          life: 4000,
+        })
+      }
     }
   }
 
@@ -133,6 +148,7 @@ export const useSportsStore = defineStore('sports', () => {
 
   async function toggleFavorite(payload: Omit<sportsService.SportsFavorite, 'id'>): Promise<void> {
     const existing = findFavorite(payload.kind, payload.sport_slug, payload.name)
+    favoritesVersion++
     try {
       if (existing) {
         await sportsService.removeFavorite(existing.id)

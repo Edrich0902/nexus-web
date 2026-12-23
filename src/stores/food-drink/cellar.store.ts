@@ -33,12 +33,13 @@ export const useCellarStore = defineStore('cellar', () => {
     q?: string
     match_status?: string
     page?: number
+    per_page?: number
   }): Promise<void> {
     winesLoading.value = true
     try {
       const page = await cellarService.listWines({
-        ...params,
         per_page: 24,
+        ...params,
       })
       wines.value = page.data
       winesTotal.value = page.meta?.total ?? page.data.length

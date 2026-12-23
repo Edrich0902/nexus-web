@@ -66,13 +66,13 @@ const filteredWines = computed(() => {
 })
 
 onMounted(() => {
-  void cellar.loadWines()
+  void cellar.loadWines({ per_page: 200 })
   void analysis.loadQuota()
 })
 
 async function search(q: string): Promise<void> {
   searched.value = q
-  await cellar.loadWines({ q: q || undefined })
+  await cellar.loadWines({ q: q || undefined, per_page: 200 })
 }
 
 const state = computed<ViewState>(() => {
@@ -285,7 +285,11 @@ const prints = computed(() => filteredWines.value.map(winePrint))
   color: var(--ink);
   font-size: 13px;
   cursor: pointer;
-  outline: none;
+}
+
+.filter-select:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
 }
 
 .filter-clear {
