@@ -517,6 +517,7 @@ function retry(): void {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
+  align-items: stretch;
 }
 
 .card {
@@ -528,7 +529,7 @@ function retry(): void {
   padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s;
 }
 
@@ -550,17 +551,18 @@ function retry(): void {
 }
 
 .stamp {
-  grid-column: span 4;
+  grid-column: span 5;
   background: linear-gradient(155deg, color-mix(in srgb, var(--acc) 20%, var(--tint)), var(--tint));
   justify-content: space-between;
 }
 
 .matchday {
-  grid-column: span 4;
+  grid-column: span 7;
+  justify-content: space-between;
 }
 
 .shelf {
-  grid-column: span 4;
+  grid-column: span 12;
 }
 
 .card-bg {
@@ -647,22 +649,28 @@ function retry(): void {
 .md-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .md-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
+  gap: 12px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.md-row:first-child {
+  border-top: 0;
 }
 
 .md-team {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+  font-weight: 500;
 }
 
 .md-team.right {
@@ -671,16 +679,17 @@ function retry(): void {
 }
 
 .md-badge {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
   flex-shrink: 0;
 }
 
 .md-score {
   font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: var(--tint-2);
   white-space: nowrap;
@@ -691,32 +700,41 @@ function retry(): void {
 }
 
 .f1-strip {
-  margin-top: auto;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink-2);
 }
 
 .shelf-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
 }
 
 .shelf-tile {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
   min-width: 0;
 }
 
 .shelf-img {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 14px;
-  object-fit: cover;
+  width: 64px;
+  height: 80px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 4px;
+  flex-shrink: 0;
 }
 
 .shelf-img.fallback {
@@ -729,14 +747,17 @@ function retry(): void {
 .shelf-meta {
   display: flex;
   flex-direction: column;
-  font-size: 12px;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
 }
 
 .shelf-meta span {
-  font-size: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-3);
+  letter-spacing: 0.07em;
+  color: var(--acc);
 }
 
 .inline-error {
@@ -773,9 +794,8 @@ function retry(): void {
     display: none;
   }
   .stamp,
-  .matchday,
-  .shelf {
-    grid-column: span 6;
+  .matchday {
+    grid-column: span 12;
   }
 }
 
