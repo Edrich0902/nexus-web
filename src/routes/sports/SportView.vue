@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import IndexTemplate from '@design/templates/IndexTemplate.vue'
 import NxStage from '@design/components/NxStage.vue'
@@ -32,7 +32,14 @@ const sports = useSportsStore()
 const slug = computed(() => String(route.params.sport ?? 'football') as SportsSlug)
 const label = computed(() => SPORT_LABELS[slug.value] ?? slug.value)
 
-watch(slug, (s) => void sports.loadSport(s), { immediate: true })
+const teamQuery = ref('')
+const selectedLeague = ref<string>('')
+
+watch(slug, (s) => {
+  teamQuery.value = ''
+  selectedLeague.value = ''
+  void sports.loadSport(s)
+}, { immediate: true })
 
 const overview = computed(() => (sports.overview?.sport === slug.value ? sports.overview : null))
 
@@ -77,19 +84,30 @@ const nav = computed<PillNavItem[]>(() =>
   })),
 )
 
+function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string }): boolean {
+  if (selectedLeague.value && e.league_name !== selectedLeague.value) return false
+  const q = teamQuery.value.trim().toLowerCase()
+  if (!q) return true
+  return (
+    (e.home_team ?? '').toLowerCase().includes(q) ||
+    (e.away_team ?? '').toLowerCase().includes(q) ||
+    e.name.toLowerCase().includes(q)
+  )
+}
+
 const allUpcoming = computed(() => overview.value?.upcoming ?? [])
 const allRecent = computed(() => overview.value?.recent ?? [])
 const live = computed(() => {
   const seen = new Set<number>()
   return [...allUpcoming.value, ...allRecent.value].filter((e) => {
-    if (!e.is_live || seen.has(e.id)) return false
+    if (!e.is_live || seen.has(e.id) || !matchesFilters(e)) return false
     seen.add(e.id)
     return true
   })
 })
-const upcoming = computed(() => allUpcoming.value.filter((e) => !e.is_live))
-const recent = computed(() => allRecent.value.filter((e) => !e.is_live))
-const majors = computed(() => overview.value?.majors ?? [])
+const upcoming = computed(() => allUpcoming.value.filter((e) => !e.is_live && matchesFilters(e)))
+const recent = computed(() => allRecent.value.filter((e) => !e.is_live && matchesFilters(e)))
+const majors = computed(() => (overview.value?.majors ?? []).filter(matchesFilters))
 const leagues = computed(() => overview.value?.leagues ?? [])
 const tables = computed(() => (overview.value?.standings ?? []).filter((b) => b.rows?.length))
 
@@ -228,6 +246,28 @@ const fields = computed<CollectionField[]>(() => {
     </template>
 
     <div class="blocks">
+      <div class="filters">
+        <input
+          v-model="teamQuery"
+          type="search"
+          class="filter-input"
+          placeholder="Search team…"
+          aria-label="Search team"
+        />
+        <select v-if="leagues.length" v-model="selectedLeague" class="filter-select" aria-label="Filter by competition">
+          <option value="">All competitions</option>
+          <option v-for="lg in leagues" :key="lg.id" :value="lg.name">{{ lg.name }}</option>
+        </select>
+        <button
+          v-if="teamQuery || selectedLeague"
+          type="button"
+          class="filter-clear"
+          @click="teamQuery = ''; selectedLeague = ''"
+        >
+          Clear
+        </button>
+      </div>
+
       <section v-if="live.length">
         <NxSectionHeader title="Live now" />
         <div class="rows">
@@ -288,6 +328,46 @@ const fields = computed<CollectionField[]>(() => {
 
 .plate :deep(.badge img) {
   object-fit: contain;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.filter-input,
+.filter-select {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+
+.filter-input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 300px;
+}
+
+.filter-input::placeholder {
+  color: var(--ink-3);
+}
+
+.filter-clear {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--acc);
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
 .blocks {
