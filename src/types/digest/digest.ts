@@ -74,6 +74,19 @@ export type DigestRepoItem = {
   language: string | null
 }
 
+export type DigestAudioVibe = {
+  energy: number
+  valence: number
+  danceability: number
+  acousticness: number
+  tempo: number | null
+}
+
+export type DigestArchetype = {
+  name: string
+  tagline: string
+}
+
 export type WeeklyDigestSummary = {
   listening: {
     minutes: number
@@ -81,6 +94,16 @@ export type WeeklyDigestSummary = {
     prior_minutes: number
     delta_percent: number | null
     peak_day: { day_name: string; minutes: number } | null
+    peak_hour?: number | null
+    hours?: number[]
+    unique_tracks?: number
+    unique_artists?: number
+    repeat_rate?: number
+    night_share?: number
+    loyalty_percent?: number
+    top_genre?: string | null
+    vibe?: DigestAudioVibe | null
+    archetype?: DigestArchetype | null
     days: DigestListeningDay[]
     top_track: DigestTopTrack | null
     top_artist: DigestTopArtist | null

@@ -14,6 +14,7 @@ import DigestWrappedStory from './DigestWrappedStory.vue'
 
 const digest = useDigestStore()
 const storyOpen = ref(false)
+const hoveredHour = ref<number | null>(null)
 
 onMounted(() => {
   void digest.loadIndex()
@@ -29,6 +30,11 @@ const state = computed<ViewState>(() => {
 })
 
 const summary = computed(() => digest.active?.summary ?? null)
+const listening = computed(() => summary.value?.listening ?? null)
+const archetype = computed(() => listening.value?.archetype ?? null)
+const vibe = computed(() => listening.value?.vibe ?? null)
+const hours = computed(() => listening.value?.hours ?? [])
+const maxHourPlays = computed(() => Math.max(1, ...hours.value))
 
 const modes: { id: DigestMode; label: string }[] = [
   { id: 'week', label: 'Week' },
@@ -42,16 +48,20 @@ const periodPills = computed(() => {
   return digest.years
 })
 
-const topTracks = computed(() => summary.value?.listening.top_tracks ?? (summary.value?.listening.top_track ? [summary.value.listening.top_track] : []))
-const topArtists = computed(() => summary.value?.listening.top_artists ?? (summary.value?.listening.top_artist ? [summary.value.listening.top_artist] : []))
-
+const topTracks = computed(() => listening.value?.top_tracks ?? (listening.value?.top_track ? [listening.value.top_track] : []))
+const topArtists = computed(() => listening.value?.top_artists ?? (listening.value?.top_artist ? [listening.value.top_artist] : []))
 const maxArtistPlays = computed(() => Math.max(1, ...topArtists.value.map((a) => a.plays)))
+const maxDayMinutes = computed(() => Math.max(1, ...(listening.value?.days ?? []).map((d) => d.minutes)))
 
 function formatDuration(minutes: number): string {
   if (minutes < 60) return `${minutes}m`
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return m > 0 ? `${h}h ${m}m` : `${h}h`
+}
+
+function fmtHour(h: number): string {
+  return `${String(h).padStart(2, '0')}:00`
 }
 
 const eyebrow = computed(() => {
@@ -73,10 +83,10 @@ const lede = computed(() => {
   const s = summary.value
   if (!s) return 'Music, sports, cellar, library and code — gathered into one edition.'
   const parts = [`${formatDuration(s.listening.minutes)} listened (${s.listening.plays.toLocaleString()} plays)`]
+  if (s.listening.top_genre) parts.push(s.listening.top_genre)
   if (s.cellar.tastings_count) parts.push(`${s.cellar.tastings_count} tastings`)
   if (s.sports.count) parts.push(`${s.sports.count} sports results`)
-  if (s.library.count) parts.push(`${s.library.count} books`)
-  return `${parts.join(', ')}.`
+  return `${parts.join(' · ')}.`
 })
 
 const fields = computed<CollectionField[]>(() => {
@@ -121,7 +131,26 @@ const fields = computed<CollectionField[]>(() => {
   ]
 })
 
-const maxDayMinutes = computed(() => Math.max(1, ...(summary.value?.listening.days ?? []).map((d) => d.minutes)))
+const vibeMeters = computed(() => {
+  if (!vibe.value) return []
+  return [
+    { key: 'energy', label: 'Energy', pct: Math.round(vibe.value.energy * 100), val: vibe.value.energy.toFixed(2) },
+    { key: 'valence', label: 'Mood', pct: Math.round(vibe.value.valence * 100), val: vibe.value.valence.toFixed(2) },
+    { key: 'dance', label: 'Danceability', pct: Math.round(vibe.value.danceability * 100), val: vibe.value.danceability.toFixed(2) },
+    { key: 'acoustic', label: 'Acoustic', pct: Math.round(vibe.value.acousticness * 100), val: vibe.value.acousticness.toFixed(2) },
+  ]
+})
+
+const superlatives = computed(() => {
+  const l = listening.value
+  if (!l) return []
+  return [
+    { label: 'Unique tracks', value: (l.unique_tracks ?? 0).toLocaleString(), sub: `${(l.unique_artists ?? 0).toLocaleString()} artists` },
+    { label: 'Repeat rate', value: `${l.repeat_rate ?? 0}%`, sub: 'songs replayed' },
+    { label: 'Top loyalty', value: `${l.loyalty_percent ?? 0}%`, sub: l.top_artist?.name ?? 'top artist share' },
+    { label: 'After dark', value: `${l.night_share ?? 0}%`, sub: l.peak_hour != null ? `peak ${fmtHour(l.peak_hour)}` : '22:00–05:00' },
+  ]
+})
 
 function selectPeriod(key: string): void {
   if (digest.mode === 'week') void digest.loadWeek(key)
@@ -137,12 +166,7 @@ function retry(): void {
 <template>
   <IndexTemplate :state="state">
     <template #stage>
-      <NxStage
-        :eyebrow="eyebrow"
-        :title="stageTitle.title"
-        :accent="stageTitle.accent"
-        :lede="lede"
-      >
+      <NxStage :eyebrow="eyebrow" :title="stageTitle.title" :accent="stageTitle.accent" :lede="lede">
         <template v-if="heroImage" #visual>
           <img :src="heroImage" alt="" class="hero-art" />
         </template>
@@ -161,7 +185,7 @@ function retry(): void {
               {{ m.label }}
             </button>
           </div>
-          <Button rounded severity="contrast" label="Play story" :disabled="!digest.active" @click="storyOpen = true">
+          <Button rounded severity="contrast" label="Play Wrapped" :disabled="!digest.active" @click="storyOpen = true">
             <template #icon="{ class: iconClass }">
               <NxIcon name="play" :size="16" :class="iconClass" />
             </template>
@@ -201,16 +225,41 @@ function retry(): void {
         </button>
       </div>
 
+      <!-- Interactive Archetype Spotlight Banner -->
+      <section v-if="archetype" class="archetype-banner nx-rise" @click="storyOpen = true">
+        <div class="arch-copy">
+          <span class="arch-kicker">
+            <NxIcon name="sparkles" :size="14" />
+            Listener archetype{{ listening?.top_genre ? ` · ${listening.top_genre}` : '' }}
+          </span>
+          <h2 class="arch-title">{{ archetype.name }}</h2>
+          <p class="arch-tag">{{ archetype.tagline }}</p>
+        </div>
+        <div class="arch-cta">
+          <span class="play-ring"><NxIcon name="play" :size="18" /></span>
+          <span>Launch story</span>
+        </div>
+      </section>
+
+      <!-- Superlatives Fun Strip -->
+      <div class="sup-grid nx-rise">
+        <div v-for="(sp, i) in superlatives" :key="sp.label" class="sup-card" :style="{ '--i': i }">
+          <span class="sup-label">{{ sp.label }}</span>
+          <strong class="sup-val">{{ sp.value }}</strong>
+          <span class="sup-sub truncate">{{ sp.sub }}</span>
+        </div>
+      </div>
+
       <div v-if="digest.error" class="inline-error" role="alert">
         <span>{{ digest.error }}</span>
         <Button label="Retry" rounded severity="secondary" size="small" @click="retry" />
       </div>
 
       <div class="grid">
-        <!-- Top Tracks with real album covers -->
+        <!-- Top Tracks -->
         <NxPanel title="Heavy rotation" class="nx-rise" style="--i: 1">
           <div v-if="topTracks.length" class="track-list">
-            <div v-for="(t, i) in topTracks" :key="`${t.name}-${i}`" class="track-row" :style="{ '--i': i }">
+            <div v-for="(t, i) in topTracks" :key="`${t.name}-${i}`" class="track-row" :class="{ lead: i === 0 }" :style="{ '--i': i }">
               <span class="rank">{{ String(i + 1).padStart(2, '0') }}</span>
               <img v-if="t.album_image_url" :src="t.album_image_url" alt="" class="art" loading="lazy" />
               <span v-else class="art art-fallback"><NxIcon name="music" :size="16" /></span>
@@ -238,12 +287,12 @@ function retry(): void {
           </div>
         </NxPanel>
 
-        <!-- Top Artists with circular avatars -->
+        <!-- Top Artists -->
         <NxPanel title="Top artists" class="nx-rise" style="--i: 2">
           <div v-if="topArtists.length" class="artist-list">
             <div v-for="(a, i) in topArtists" :key="`${a.name}-${i}`" class="artist-row" :style="{ '--i': i }">
-              <img v-if="a.image_url" :src="a.image_url" alt="" class="avatar" loading="lazy" />
-              <span v-else class="avatar avatar-fallback">{{ a.name.slice(0, 1).toUpperCase() }}</span>
+              <img v-if="a.image_url" :src="a.image_url" alt="" class="avatar" :class="{ first: i === 0 }" loading="lazy" />
+              <span v-else class="avatar avatar-fallback" :class="{ first: i === 0 }">{{ a.name.slice(0, 1).toUpperCase() }}</span>
               <div class="artist-main">
                 <div class="artist-top">
                   <strong class="truncate">{{ a.name }}</strong>
@@ -258,8 +307,52 @@ function retry(): void {
           <p v-else class="quiet">No artists logged in this period.</p>
         </NxPanel>
 
-        <!-- Sports & F1 with team badges -->
-        <NxPanel title="Sports & F1" class="nx-rise" style="--i: 3">
+        <!-- 24h Listening Clock -->
+        <NxPanel v-if="hours.length" title="Listening clock" class="nx-rise" style="--i: 3">
+          <template #action>
+            <span class="sub">
+              {{ hoveredHour != null ? `${fmtHour(hoveredHour)} · ${hours[hoveredHour]} plays` : listening?.peak_hour != null ? `Peak ${fmtHour(listening.peak_hour)}` : '' }}
+            </span>
+          </template>
+          <div class="clock-bars" @mouseleave="hoveredHour = null">
+            <div
+              v-for="(cnt, h) in hours"
+              :key="h"
+              class="clock-col"
+              :class="{ active: hoveredHour === h || (hoveredHour == null && listening?.peak_hour === h) }"
+              @mouseenter="hoveredHour = h"
+            >
+              <i
+                class="clock-fill"
+                :style="{ height: cnt > 0 ? `${Math.max(8, Math.round((cnt / maxHourPlays) * 100))}%` : '3px' }"
+              />
+            </div>
+          </div>
+          <div class="clock-axis">
+            <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
+          </div>
+        </NxPanel>
+
+        <!-- Audio Vibe -->
+        <NxPanel v-if="vibe" title="Audio vibe" class="nx-rise" style="--i: 4">
+          <template #action>
+            <span v-if="vibe.tempo" class="sub">{{ vibe.tempo }} BPM</span>
+          </template>
+          <div class="vibe-list">
+            <div v-for="m in vibeMeters" :key="m.key" class="vibe-row">
+              <div class="vibe-top">
+                <span>{{ m.label }}</span>
+                <b>{{ m.val }}</b>
+              </div>
+              <div class="meter-track">
+                <i class="meter-fill" :style="{ width: `${Math.max(6, m.pct)}%` }" />
+              </div>
+            </div>
+          </div>
+        </NxPanel>
+
+        <!-- Sports & F1 -->
+        <NxPanel title="Sports & F1" class="nx-rise" style="--i: 5">
           <div v-if="summary.sports.highlights.length" class="sports-list">
             <div v-for="ev in summary.sports.highlights" :key="ev.id" class="sport-row">
               <div class="team home">
@@ -287,8 +380,8 @@ function retry(): void {
           </div>
         </NxPanel>
 
-        <!-- Cellar & Library with real photos & book covers -->
-        <NxPanel title="Cellar, Library & Code" class="nx-rise" style="--i: 4">
+        <!-- Cellar, Library & Code -->
+        <NxPanel title="Cellar, Library & Code" class="nx-rise" style="--i: 6">
           <div v-if="summary.cellar.items.length || summary.library.items.length || summary.github.repos.length" class="media-list">
             <div v-for="(item, idx) in summary.cellar.items" :key="`c-${idx}`" class="media-row">
               <img v-if="item.image_url" :src="item.image_url" alt="" class="thumb" loading="lazy" />
@@ -299,7 +392,6 @@ function retry(): void {
               </div>
               <span class="tag">{{ item.tag }}</span>
             </div>
-
             <div v-for="book in summary.library.items" :key="`b-${book.title}`" class="media-row">
               <img v-if="book.image_url" :src="book.image_url" alt="" class="thumb cover" loading="lazy" />
               <span v-else class="thumb cover thumb-fallback"><NxIcon name="library" :size="16" /></span>
@@ -309,7 +401,6 @@ function retry(): void {
               </div>
               <span class="tag">{{ book.status }}</span>
             </div>
-
             <div v-for="repo in summary.github.repos" :key="`r-${repo.full_name}`" class="media-row">
               <span class="thumb thumb-fallback"><NxIcon name="code" :size="16" /></span>
               <div class="row-main">
@@ -337,12 +428,12 @@ function retry(): void {
 <style scoped>
 .hero-art {
   border-radius: var(--r-xl);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
   transition: transform 0.6s var(--ease);
 }
 
 .hero-art:hover {
-  transform: scale(1.03) rotate(-1deg);
+  transform: scale(1.04) rotate(-1.5deg);
 }
 
 .mode-switch {
@@ -380,7 +471,7 @@ function retry(): void {
 .digest {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .periods {
@@ -412,6 +503,117 @@ function retry(): void {
   color: var(--ink);
 }
 
+.archetype-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 28px;
+  border-radius: var(--r-xxl);
+  background: linear-gradient(125deg, color-mix(in srgb, var(--acc) 22%, var(--tint)), var(--tint));
+  border: 1px solid color-mix(in srgb, var(--acc) 36%, var(--line));
+  cursor: pointer;
+  transition: transform 0.25s var(--ease), border-color 0.25s;
+}
+
+.archetype-banner:hover {
+  transform: translateY(-2px);
+  border-color: var(--acc);
+}
+
+.arch-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--acc);
+}
+
+.arch-title {
+  margin: 6px 0 4px;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.arch-tag {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+.arch-cta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.play-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--bg);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 20%, transparent);
+  transition: transform 0.25s var(--ease);
+}
+
+.archetype-banner:hover .play-ring {
+  transform: scale(1.08);
+}
+
+.sup-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sup-card {
+  padding: 16px 18px;
+  border-radius: var(--r-xl);
+  background: var(--tint);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  transition: transform 0.2s var(--ease), border-color 0.2s;
+}
+
+.sup-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+}
+
+.sup-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+}
+
+.sup-val {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.sup-sub {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
 .inline-error {
   display: flex;
   align-items: center;
@@ -430,7 +632,8 @@ function retry(): void {
 
 .track-list,
 .artist-list,
-.media-list {
+.media-list,
+.vibe-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -442,10 +645,15 @@ function retry(): void {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px;
+  padding: 8px 10px;
   border-radius: var(--r-md);
   background: var(--tint);
   transition: transform 0.2s var(--ease), background 0.2s;
+}
+
+.track-row.lead {
+  background: color-mix(in srgb, var(--acc) 12%, var(--tint));
+  border: 1px solid color-mix(in srgb, var(--acc) 26%, transparent);
 }
 
 .track-row:hover,
@@ -485,6 +693,10 @@ function retry(): void {
   flex-shrink: 0;
 }
 
+.avatar.first {
+  box-shadow: 0 0 0 2px var(--acc);
+}
+
 .art-fallback,
 .avatar-fallback,
 .thumb-fallback {
@@ -504,15 +716,22 @@ function retry(): void {
   gap: 3px;
 }
 
-.artist-top {
+.artist-top,
+.vibe-top {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   font-size: 13.5px;
 }
 
+.vibe-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .meter-track {
-  height: 6px;
+  height: 7px;
   border-radius: 999px;
   background: var(--line);
   overflow: hidden;
@@ -566,6 +785,41 @@ function retry(): void {
 
 .day-fill.empty {
   background: var(--line);
+}
+
+.clock-bars {
+  height: 120px;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+}
+
+.clock-col {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+}
+
+.clock-fill {
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: color-mix(in srgb, var(--acc) 55%, var(--line));
+  transition: height 0.45s var(--ease), background 0.15s;
+}
+
+.clock-col.active .clock-fill {
+  background: var(--acc);
+}
+
+.clock-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-family: var(--font-mono, monospace);
 }
 
 .day-label,
@@ -657,7 +911,21 @@ function retry(): void {
 }
 
 @media (max-width: 960px) {
+  .grid,
+  .sup-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .archetype-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .sup-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

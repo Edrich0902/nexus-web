@@ -14,7 +14,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-type SlideKind = 'intro' | 'listening' | 'tracks' | 'artists' | 'sports' | 'cellar' | 'finale'
+type SlideKind = 'intro' | 'listening' | 'clock' | 'vibe' | 'archetype' | 'tracks' | 'artists' | 'facts' | 'sports' | 'cellar' | 'finale'
 
 interface Slide {
   kind: SlideKind
@@ -51,16 +51,49 @@ const periodTitle = computed(() => {
   return `Week ${props.digest.iso_week ?? ''}`.trim()
 })
 
+const copied = ref(false)
+
+async function copySummary(): Promise<void> {
+  const txt = [
+    `${periodTitle.value} · Nexus Wrapped`,
+    s.value.listening.archetype ? `Archetype: ${s.value.listening.archetype.name}` : '',
+    `Listened: ${formatDuration(s.value.listening.minutes)} (${s.value.listening.plays} plays)`,
+    topTrack.value ? `#1 Track: ${topTrack.value.name} — ${topTrack.value.artist}` : '',
+    s.value.listening.top_artist ? `#1 Artist: ${s.value.listening.top_artist.name}` : '',
+    s.value.cellar.tastings_count ? `Tastings: ${s.value.cellar.tastings_count}` : '',
+    s.value.sports.count ? `Sports results: ${s.value.sports.count}` : '',
+  ].filter(Boolean).join('\n')
+  try {
+    await navigator.clipboard.writeText(txt)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2200)
+  } catch {
+    copied.value = false
+  }
+}
+
 const slides = computed<Slide[]>(() => {
   const list: Slide[] = [
     { kind: 'intro', bg: 'radial-gradient(circle at 20% 15%, rgba(62, 207, 142, 0.35), transparent 55%), radial-gradient(circle at 85% 80%, rgba(241, 164, 92, 0.28), transparent 55%), #091310', accent: '#3ecf8e', eyebrow: periodTitle.value },
     { kind: 'listening', bg: 'radial-gradient(circle at 80% 20%, rgba(30, 215, 96, 0.38), transparent 55%), radial-gradient(circle at 15% 85%, rgba(15, 118, 110, 0.35), transparent 60%), #071612', accent: '#1ed760', eyebrow: 'Time in sound' },
   ]
+  if (s.value.listening.hours?.some((h) => h > 0)) {
+    list.push({ kind: 'clock', bg: 'radial-gradient(circle at 25% 20%, rgba(56, 189, 248, 0.36), transparent 55%), radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.3), transparent 55%), #07101c', accent: '#38bdf8', eyebrow: 'Your clock' })
+  }
+  if (s.value.listening.vibe) {
+    list.push({ kind: 'vibe', bg: 'radial-gradient(circle at 70% 15%, rgba(236, 72, 153, 0.34), transparent 55%), radial-gradient(circle at 20% 80%, rgba(245, 158, 11, 0.28), transparent 55%), #180a14', accent: '#f472b6', eyebrow: 'Audio DNA' })
+  }
+  if (s.value.listening.archetype) {
+    list.push({ kind: 'archetype', bg: 'radial-gradient(circle at 50% 20%, rgba(251, 191, 36, 0.34), transparent 55%), radial-gradient(circle at 80% 85%, rgba(62, 207, 142, 0.26), transparent 55%), #141108', accent: '#fbbf24', eyebrow: 'Your archetype' })
+  }
   if (topTracks.value.length) {
     list.push({ kind: 'tracks', bg: 'radial-gradient(circle at 15% 25%, rgba(168, 85, 247, 0.34), transparent 55%), radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.28), transparent 55%), #130b18', accent: '#c084fc', eyebrow: 'Heavy rotation' })
   }
   if (topArtists.value.length) {
     list.push({ kind: 'artists', bg: 'radial-gradient(circle at 75% 15%, rgba(245, 158, 11, 0.36), transparent 55%), radial-gradient(circle at 20% 80%, rgba(239, 68, 68, 0.24), transparent 55%), #171009', accent: '#fbbf24', eyebrow: 'On repeat' })
+  }
+  if ((s.value.listening.unique_tracks ?? 0) > 0) {
+    list.push({ kind: 'facts', bg: 'radial-gradient(circle at 15% 15%, rgba(45, 212, 191, 0.34), transparent 55%), radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.25), transparent 55%), #071516', accent: '#2dd4bf', eyebrow: 'By the numbers' })
   }
   if (s.value.sports.highlights.length || s.value.f1) {
     list.push({ kind: 'sports', bg: 'radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.34), transparent 55%), radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.26), transparent 55%), #08131a', accent: '#38bdf8', eyebrow: 'Sports & F1' })
@@ -263,6 +296,75 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <!-- LISTENING CLOCK -->
+            <div v-else-if="activeSlide.kind === 'clock'" key="clock" class="slide center">
+              <p class="kicker">When you listen</p>
+              <h3 class="slide-title">Peak hour: {{ String(s.listening.peak_hour ?? 0).padStart(2, '0') }}:00</h3>
+              <p class="lead"><b>{{ s.listening.night_share ?? 0 }}%</b> of your plays happened after dark (22:00–05:00).</p>
+              <div class="story-clock">
+                <i
+                  v-for="(cnt, h) in s.listening.hours"
+                  :key="h"
+                  :style="{
+                    height: cnt > 0 ? `${Math.max(10, Math.round((cnt / Math.max(1, ...(s.listening.hours ?? [1]))) * 100))}%` : '4px',
+                    '--i': h,
+                  }"
+                  :class="{ peak: h === s.listening.peak_hour }"
+                />
+              </div>
+              <div class="story-clock-axis">
+                <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
+              </div>
+            </div>
+
+            <!-- AUDIO VIBE -->
+            <div v-else-if="activeSlide.kind === 'vibe' && s.listening.vibe" key="vibe" class="slide">
+              <p class="kicker">Your Audio DNA</p>
+              <h3 class="slide-title">Average {{ s.listening.vibe.tempo ?? '—' }} BPM.</h3>
+              <div class="artist-bars">
+                <div class="ab-row">
+                  <span class="ab-name">Energy</span>
+                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.energy * 100)}%` }" /></div>
+                  <span class="ab-val">{{ s.listening.vibe.energy.toFixed(2) }}</span>
+                </div>
+                <div class="ab-row">
+                  <span class="ab-name">Valence</span>
+                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.valence * 100)}%` }" /></div>
+                  <span class="ab-val">{{ s.listening.vibe.valence.toFixed(2) }}</span>
+                </div>
+                <div class="ab-row">
+                  <span class="ab-name">Danceability</span>
+                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.danceability * 100)}%` }" /></div>
+                  <span class="ab-val">{{ s.listening.vibe.danceability.toFixed(2) }}</span>
+                </div>
+                <div class="ab-row">
+                  <span class="ab-name">Acousticness</span>
+                  <div class="ab-track"><i :style="{ width: `${Math.round(s.listening.vibe.acousticness * 100)}%` }" /></div>
+                  <span class="ab-val">{{ s.listening.vibe.acousticness.toFixed(2) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ARCHETYPE REVEAL -->
+            <div v-else-if="activeSlide.kind === 'archetype' && s.listening.archetype" key="archetype" class="slide center">
+              <p class="kicker">You are</p>
+              <h2 class="display">{{ s.listening.archetype.name }}</h2>
+              <p class="lead">{{ s.listening.archetype.tagline }}</p>
+              <span v-if="s.listening.top_genre" class="f1-banner">Top genre: <b>{{ s.listening.top_genre }}</b></span>
+            </div>
+
+            <!-- SUPERLATIVES -->
+            <div v-else-if="activeSlide.kind === 'facts'" key="facts" class="slide center">
+              <p class="kicker">By the numbers</p>
+              <h3 class="slide-title">Your listening fingerprint.</h3>
+              <div class="facts-grid">
+                <div class="fact-box"><b>{{ (s.listening.unique_tracks ?? 0).toLocaleString() }}</b><span>unique tracks</span></div>
+                <div class="fact-box"><b>{{ (s.listening.unique_artists ?? 0).toLocaleString() }}</b><span>unique artists</span></div>
+                <div class="fact-box"><b>{{ s.listening.repeat_rate ?? 0 }}%</b><span>repeat rate</span></div>
+                <div class="fact-box"><b>{{ s.listening.loyalty_percent ?? 0 }}%</b><span>#1 artist share</span></div>
+              </div>
+            </div>
+
             <!-- TOP TRACKS -->
             <div v-else-if="activeSlide.kind === 'tracks'" key="tracks" class="slide">
               <p class="kicker">Your top tracks</p>
@@ -377,7 +479,14 @@ onBeforeUnmount(() => {
                   <strong>{{ topTrack.name }} — {{ topTrack.artist }}</strong>
                 </div>
               </div>
-              <Button rounded severity="contrast" label="Back to overview" class="done-btn" @click="emit('close')" />
+              <div class="finale-actions">
+                <Button rounded severity="secondary" :label="copied ? 'Copied!' : 'Copy summary'" @click="copySummary">
+                  <template #icon="{ class: iconClass }">
+                    <NxIcon :name="copied ? 'check' : 'bookmark'" :size="16" :class="iconClass" />
+                  </template>
+                </Button>
+                <Button rounded severity="contrast" label="Back to overview" @click="emit('close')" />
+              </div>
             </div>
           </Transition>
         </div>
@@ -936,6 +1045,78 @@ onBeforeUnmount(() => {
 
 .done-btn {
   margin-top: 6px;
+}
+
+.finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.story-clock {
+  width: min(560px, 100%);
+  height: 140px;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+  margin-top: 10px;
+}
+
+.story-clock i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: rgba(255, 255, 255, 0.35);
+  animation: riseBar 0.65s ease both;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+
+.story-clock i.peak {
+  background: var(--story-acc);
+}
+
+.story-clock-axis {
+  width: min(560px, 100%);
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.facts-grid {
+  width: min(520px, 100%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.fact-box {
+  padding: 20px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fact-box b {
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 800;
+  color: var(--story-acc);
+  font-variant-numeric: tabular-nums;
+}
+
+.fact-box span {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .story-foot {
