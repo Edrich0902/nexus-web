@@ -234,8 +234,9 @@ watch(
 
       <!-- Seamless Open Body -->
       <section class="open-stage">
+        <Transition name="hub-tab" mode="out-in">
         <!-- OVERVIEW: Tale of the Tape + Editorial Match Sheet -->
-        <div v-if="tab === 'overview'" class="overview-stack">
+        <div v-if="tab === 'overview'" key="overview" class="overview-stack">
           <div v-if="!isTourney && (homeStanding || awayStanding)" class="tape-section">
             <div class="tape-head">Tale of the tape</div>
             <div class="tape-row">
@@ -284,7 +285,7 @@ watch(
         </div>
 
         <!-- LEADERBOARD -->
-        <div v-else-if="tab === 'leaderboard'" class="table-scroll">
+        <div v-else-if="tab === 'leaderboard'" key="leaderboard" class="table-scroll">
           <table class="mini-table">
             <thead>
               <tr><th>#</th><th class="left">Player</th><th>Score</th><th>Rounds</th></tr>
@@ -301,7 +302,7 @@ watch(
         </div>
 
         <!-- STATS & TIMELINE -->
-        <div v-else-if="tab === 'stats'" class="stats-split">
+        <div v-else-if="tab === 'stats'" key="stats" class="stats-split">
           <div class="stat-col">
             <div v-for="s in detail?.live.stats" :key="s.label" class="stat-row">
               <div class="stat-head">
@@ -323,7 +324,7 @@ watch(
         </div>
 
         <!-- LINEUPS (CLICKABLE PLAYERS!) -->
-        <div v-else-if="tab === 'lineups'" class="lu-grid">
+        <div v-else-if="tab === 'lineups'" key="lineups" class="lu-grid">
           <div>
             <h3 class="lu-head home-c">{{ ev.home_team }}</h3>
             <RouterLink
@@ -353,7 +354,7 @@ watch(
         </div>
 
         <!-- TABLE -->
-        <div v-else-if="tab === 'table'" class="table-scroll">
+        <div v-else-if="tab === 'table'" key="table" class="table-scroll">
           <table class="mini-table">
             <thead>
               <tr><th>#</th><th class="left">Team</th><th>P</th><th>GD</th><th>Pts</th></tr>
@@ -377,7 +378,7 @@ watch(
         </div>
 
         <!-- H2H -->
-        <div v-else-if="tab === 'h2h'" class="ledger-list">
+        <div v-else-if="tab === 'h2h'" key="h2h" class="ledger-list">
           <RouterLink v-for="m in detail?.h2h" :key="m.id" :to="`/sports/events/${m.id}`" class="h2h-row">
             <span class="mono muted">{{ m.event_date }}</span>
             <span class="h2h-teams">
@@ -390,6 +391,7 @@ watch(
             <span class="muted">→</span>
           </RouterLink>
         </div>
+        </Transition>
       </section>
     </template>
   </div>
@@ -402,6 +404,7 @@ watch(
 
 /* Full-Bleed Dual-Color Poster Hero */
 .bleed-hero {
+  animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   position: relative;
   overflow: hidden;
   width: 100vw;
@@ -522,6 +525,10 @@ watch(
 .strong { font-weight: 700; color: var(--ink); }
 .muted { color: var(--ink-3); }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.hub-tab-enter-from { opacity: 0; transform: translateY(8px); }
+.hub-tab-leave-to { opacity: 0; transform: translateY(-6px); }
 
 @media (max-width: 720px) {
   .match-stage { grid-template-columns: 1fr; gap: 18px; }

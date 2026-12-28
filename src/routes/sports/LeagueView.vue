@@ -81,7 +81,8 @@ watch(
       </nav>
 
       <section class="open-stage">
-        <div v-if="tab === 'standings'" class="table-scroll">
+        <Transition name="hub-tab" mode="out-in">
+        <div v-if="tab === 'standings'" key="standings" class="table-scroll">
           <table v-if="detail?.standings.length" class="mini-table">
             <thead>
               <tr>
@@ -119,7 +120,7 @@ watch(
           <p v-else class="empty-line">No standings synced for this league yet.</p>
         </div>
 
-        <div v-else-if="tab === 'upcoming'" class="ledger-list">
+        <div v-else-if="tab === 'upcoming'" key="upcoming" class="ledger-list">
           <RouterLink v-for="e in detail?.upcoming" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
@@ -138,7 +139,7 @@ watch(
           <p v-if="!detail?.upcoming.length" class="empty-line">No upcoming fixtures scheduled.</p>
         </div>
 
-        <div v-else class="ledger-list">
+        <div v-else key="results" class="ledger-list">
           <RouterLink v-for="e in detail?.results" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
@@ -153,6 +154,7 @@ watch(
           </RouterLink>
           <p v-if="!detail?.results.length" class="empty-line">No recent results available.</p>
         </div>
+        </Transition>
       </section>
     </template>
   </div>
@@ -166,6 +168,7 @@ watch(
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin 0.8s linear infinite; }
 
 .poster-hero {
+  animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
@@ -219,4 +222,8 @@ watch(
 .strong { font-weight: 700; color: var(--ink); }
 .muted { color: var(--ink-3); }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.hub-tab-enter-from { opacity: 0; transform: translateY(8px); }
+.hub-tab-leave-to { opacity: 0; transform: translateY(-6px); }
 </style>

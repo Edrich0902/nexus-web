@@ -181,7 +181,8 @@ watch(
 
       <!-- Seamless Open Content (NO card-in-card!) -->
       <section class="open-stage">
-        <div v-if="tab === 'fixtures'" class="ledger-list">
+        <Transition name="hub-tab" mode="out-in">
+        <div v-if="tab === 'fixtures'" key="fixtures" class="ledger-list">
           <RouterLink v-for="e in detail?.upcoming" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
@@ -201,7 +202,7 @@ watch(
           <div v-if="!detail?.upcoming.length" class="empty-line">No upcoming fixtures scheduled yet.</div>
         </div>
 
-        <div v-else-if="tab === 'results'" class="ledger-list">
+        <div v-else-if="tab === 'results'" key="results" class="ledger-list">
           <RouterLink v-for="e in detail?.results" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
@@ -220,7 +221,7 @@ watch(
           <div v-if="!detail?.results.length" class="empty-line">No recent results recorded yet.</div>
         </div>
 
-        <div v-else-if="tab === 'roster'" class="roster-ledger">
+        <div v-else-if="tab === 'roster'" key="roster" class="roster-ledger">
           <RouterLink
             v-for="(p, i) in detail?.roster"
             :key="i"
@@ -240,7 +241,7 @@ watch(
           </RouterLink>
         </div>
 
-        <div v-else class="about-editorial">
+        <div v-else key="about" class="about-editorial">
           <p v-if="profile.description" class="bio-text">{{ profile.description }}</p>
           <p v-else class="empty-line">No club biography available yet.</p>
           <a
@@ -253,6 +254,7 @@ watch(
             Official website →
           </a>
         </div>
+        </Transition>
       </section>
     </template>
   </div>
@@ -266,6 +268,7 @@ watch(
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--t-acc); animation: spin 0.8s linear infinite; }
 
 .poster-hero {
+  animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   position: relative;
   overflow: hidden;
   width: 100vw;
@@ -435,6 +438,10 @@ watch(
 
 .mono { font-family: var(--font-mono); }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.hub-tab-enter-from { opacity: 0; transform: translateY(8px); }
+.hub-tab-leave-to { opacity: 0; transform: translateY(-6px); }
 
 @media (max-width: 820px) {
   .ledger-ribbon { grid-template-columns: auto 1fr auto; gap: 14px; }
