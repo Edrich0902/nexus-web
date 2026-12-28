@@ -149,6 +149,25 @@ const otherLive = computed(() => live.value.filter((e) => e.id !== focusedId.val
 const nextUp = computed(() => upcoming.value[0] ?? null)
 const restUpcoming = computed(() => upcoming.value.slice(1))
 
+function quickTeamColor(name: string | null | undefined, side: 'home' | 'away'): string {
+  const n = (name ?? '').toLowerCase()
+  if (/ireland|springboks|south africa|celtic|section paloise/.test(n)) return '#2ea043'
+  if (/england|arsenal|liverpool|bayern|atlético|barcelona|lille/.test(n)) return '#e5484d'
+  if (/scotland|chelsea|man city|brighton|le havre|france/.test(n)) return '#3b82f6'
+  if (/portugal|rayo|wales/.test(n)) return '#d94848'
+  if (/australia|wallabies|dortmund|stade rochelais/.test(n)) return '#f4c542'
+  if (/tottenham|spurs|new zealand|all blacks/.test(n)) return '#9fb6d1'
+  return side === 'home' ? '#4fc3b4' : '#7ea6d6'
+}
+
+function eventCardStyle(u: MatchdayEvent, i: number): Record<string, string> {
+  return {
+    '--i': String(i),
+    '--hc': quickTeamColor(u.home_team, 'home'),
+    '--ac': quickTeamColor(u.away_team, 'away'),
+  }
+}
+
 function hasTeams(e: MatchdayEvent): boolean {
   return Boolean(e.home_team?.trim() && e.away_team?.trim())
 }
@@ -579,12 +598,17 @@ onBeforeUnmount(() => {
               :key="u.id"
               class="up-card clickable"
               :class="{ tourney: !hasTeams(u) }"
-              :style="{ '--i': i }"
+              :style="eventCardStyle(u, i)"
               role="link"
               tabindex="0"
               @click="openEvent(u.id)"
               @keydown.enter="openEvent(u.id)"
             >
+              <div v-if="hasTeams(u)" class="up-split-wm" aria-hidden="true">
+                <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="wm-l" />
+                <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="wm-r" />
+              </div>
+              <img v-else-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="up-t-wm" aria-hidden="true" />
               <div class="tile-top">
                 <div class="league-pill" :class="{ linkable: Boolean(u.sports_league_id) }" @click="openLeague(u.sports_league_id, $event)">
                   <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="l-badge-img" />
@@ -1016,12 +1040,17 @@ onBeforeUnmount(() => {
             :key="u.id"
             class="up-card clickable"
             :class="{ tourney: !hasTeams(u) }"
-            :style="{ '--i': i }"
+            :style="eventCardStyle(u, i)"
             role="link"
             tabindex="0"
             @click="openEvent(u.id)"
             @keydown.enter="openEvent(u.id)"
           >
+            <div v-if="hasTeams(u)" class="up-split-wm" aria-hidden="true">
+              <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="wm-l" />
+              <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="wm-r" />
+            </div>
+            <img v-else-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="up-t-wm" aria-hidden="true" />
             <div class="tile-top">
               <div class="league-pill">
                 <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="l-badge-img" />
@@ -1636,18 +1665,32 @@ onBeforeUnmount(() => {
 
 .up-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
 .up-card {
+  position: relative;
+  overflow: hidden;
   padding: 16px 18px;
   border-radius: var(--r-lg);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background:
+    radial-gradient(ellipse 75% 110% at 0% 50%, color-mix(in srgb, var(--hc, var(--acc)) 20%, transparent), transparent 64%),
+    radial-gradient(ellipse 75% 110% at 100% 50%, color-mix(in srgb, var(--ac, var(--acc)) 20%, transparent), transparent 64%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--hc, var(--acc)) 20%, var(--line));
   display: flex;
   flex-direction: column;
   gap: 14px;
   animation: mdRise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--i) * 45ms);
-  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease);
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
-.up-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--acc) 38%, var(--line)); background: var(--surface-2); }
+.up-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--hc, var(--acc)) 50%, var(--line));
+  box-shadow: 0 14px 36px -18px color-mix(in srgb, var(--hc, var(--acc)) 40%, transparent);
+}
+.up-split-wm { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0.16; }
+.up-split-wm .wm-l { position: absolute; width: 120px; height: 120px; object-fit: contain; left: -18px; top: 50%; transform: translateY(-50%); filter: blur(1px) saturate(1.25); }
+.up-split-wm .wm-r { position: absolute; width: 120px; height: 120px; object-fit: contain; right: -18px; top: 50%; transform: translateY(-50%); filter: blur(1px) saturate(1.25); }
+.up-t-wm { position: absolute; width: 140px; height: 140px; object-fit: contain; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.1; pointer-events: none; }
+.up-card > :not(.up-split-wm):not(.up-t-wm) { position: relative; z-index: 1; }
 .clickable { cursor: pointer; }
 .linkable { cursor: pointer; transition: color 0.2s ease; }
 .linkable:hover .tile-league, .linkable:hover .poster-team { color: var(--acc); }
@@ -1670,13 +1713,15 @@ onBeforeUnmount(() => {
 }
 .poster-side { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .poster-crest-well {
-  width: 38px; height: 38px; border-radius: 10px;
+  width: 44px; height: 44px;
   display: grid; place-items: center;
-  background: var(--tint);
-  border: 1px solid var(--line);
-  padding: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
-.poster-crest { width: 100%; height: 100%; object-fit: contain; }
+.poster-crest { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); }
+.poster-crest-well .crest-fb { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: var(--hc, var(--ink)); letter-spacing: 0.04em; }
+.poster-side:last-child .poster-crest-well .crest-fb { color: var(--ac, var(--ink)); }
 .poster-team { font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--ink); word-break: break-word; }
 .poster-vs { font-family: var(--font-serif); font-style: italic; font-size: 22px; color: var(--acc); padding-top: 7px; }
 
@@ -1691,13 +1736,14 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 .poster-t-badge {
-  width: 44px; height: 44px; border-radius: 12px;
+  width: 48px; height: 48px;
   display: grid; place-items: center;
-  background: rgba(230, 184, 92, 0.12);
-  border: 1px solid rgba(230, 184, 92, 0.3);
-  overflow: hidden;
+  background: transparent;
+  border: 0;
+  overflow: visible;
 }
-.poster-t-badge .poster-crest { padding: 5px; }
+.poster-t-badge .poster-crest { padding: 0; }
+.poster-t-badge .l-badge.lg { font-size: 15px; letter-spacing: 0.08em; }
 .poster-t-title { font-family: var(--font-serif); font-size: 21px; font-weight: 400; line-height: 1.15; padding-bottom: 0.06em; color: var(--ink); }
 .poster-t-sub { font-size: 12px; color: var(--ink-3); }
 
