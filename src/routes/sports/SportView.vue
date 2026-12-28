@@ -261,19 +261,19 @@ const fields = computed<CollectionField[]>(() => {
     <div class="blocks">
       <RouterLink to="/sports/matchday" class="md-cta" :class="{ live: hasLive }">
         <div class="md-cta-left">
-          <span class="md-cta-dot" :class="{ pulse: hasLive }" aria-hidden="true" />
+          <span class="md-cta-pill">{{ hasLive ? `${live.length} LIVE` : 'MATCHDAY' }}</span>
           <div class="md-cta-copy">
-            <strong>Matchday</strong>
+            <strong>Live scores &amp; match center</strong>
             <small>
               {{
                 live.length
-                  ? `${live.length} ${live.length === 1 ? 'match' : 'matches'} live right now · scores, stats & lineups`
-                  : 'Live scores, realtime stats, lineups & upcoming fixtures'
+                  ? 'Tap in for live stats, timelines, lineups & as-it-stands tables'
+                  : 'Realtime stats, lineups, standings & upcoming fixtures'
               }}
             </small>
           </div>
         </div>
-        <span class="md-cta-link">Open Matchday →</span>
+        <span class="md-cta-btn">Open Matchday →</span>
       </RouterLink>
 
       <div class="filters">
@@ -391,40 +391,52 @@ const fields = computed<CollectionField[]>(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--acc) 26%, var(--line));
   text-decoration: none;
   color: var(--ink);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 .md-cta:hover {
-  border-color: var(--line-strong);
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--line));
 }
 .md-cta-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.md-cta-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ink-3);
+.md-cta-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  color: var(--acc);
   flex-shrink: 0;
 }
-.md-cta.live .md-cta-dot { background: var(--acc); }
-.md-cta-dot.pulse { animation: ctaPulse 1.8s ease-in-out infinite; }
-.md-cta-copy { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
-.md-cta-copy strong { font-family: var(--font-serif); font-size: 24px; font-weight: 400; line-height: 1.1; color: var(--ink); }
-.md-cta-copy small { font-size: 13px; color: var(--ink-3); }
-.md-cta-link {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-2);
+.md-cta-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.md-cta-copy strong { font-size: 15px; font-weight: 600; color: var(--ink); }
+.md-cta-copy small { font-size: 12.5px; color: var(--ink-3); }
+.md-cta-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--tint-2);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: color 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
-.md-cta:hover .md-cta-link { color: var(--acc); }
-@keyframes ctaPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.md-cta:hover .md-cta-btn {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--amb);
+}
 
 .plate :deep(.badge img) {
   object-fit: contain;
