@@ -83,14 +83,13 @@ const state = computed<ViewState>(() => {
   return o.leagues.length || o.upcoming.length || o.recent.length ? 'ready' : 'empty'
 })
 
-const nav = computed<PillNavItem[]>(() => [
-  { key: 'matchday', label: 'Matchday', to: { name: 'sports-matchday' } },
-  ...(Object.keys(SPORT_LABELS) as SportsSlug[]).map((s) => ({
+const nav = computed<PillNavItem[]>(() =>
+  (Object.keys(SPORT_LABELS) as SportsSlug[]).map((s) => ({
     key: s,
     label: SPORT_LABELS[s],
     to: { name: 'sports-sport', params: { sport: s } },
   })),
-])
+)
 
 function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string }): boolean {
   if (favoritesOnly.value) {
@@ -260,6 +259,28 @@ const fields = computed<CollectionField[]>(() => {
     </template>
 
     <div class="blocks">
+      <RouterLink to="/sports/matchday" class="md-cta" :class="{ live: hasLive }">
+        <svg class="md-cta-wm" viewBox="0 0 420 140" fill="none" aria-hidden="true">
+          <line x1="210" y1="0" x2="210" y2="140" stroke="currentColor" stroke-width="1" />
+          <circle cx="210" cy="70" r="46" stroke="currentColor" stroke-width="1" />
+        </svg>
+        <div class="md-cta-copy">
+          <span class="md-cta-eyebrow">
+            <span class="md-cta-eq" aria-hidden="true"><i /><i /><i /></span>
+            {{ hasLive ? 'Live right now' : 'Broadcast center' }}
+          </span>
+          <strong>Matchday <em>live</em></strong>
+          <small>
+            {{
+              live.length
+                ? `${live.length} ${live.length === 1 ? 'match' : 'matches'} in play · live scores, stats & lineups`
+                : 'Live scores, realtime stats, lineups & upcoming fixtures across every sport'
+            }}
+          </small>
+        </div>
+        <span class="md-cta-btn">Enter Matchday →</span>
+      </RouterLink>
+
       <div class="filters">
         <input
           v-model="teamQuery"
@@ -370,6 +391,65 @@ const fields = computed<CollectionField[]>(() => {
 .league-link:hover {
   color: var(--acc);
 }
+
+.md-cta {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 22px 26px;
+  border-radius: var(--r-xl);
+  text-decoration: none;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, var(--line));
+  background:
+    radial-gradient(ellipse 65% 130% at 8% 50%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 110% at 92% 0%, color-mix(in srgb, var(--acc) 14%, transparent), transparent 68%),
+    var(--surface);
+  transition: transform 0.22s var(--ease), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.md-cta:hover {
+  transform: translateY(-2px);
+  border-color: var(--acc);
+  box-shadow: 0 18px 44px -18px color-mix(in srgb, var(--acc) 45%, transparent);
+}
+.md-cta-wm {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--acc);
+  opacity: 0.08;
+  pointer-events: none;
+}
+.md-cta-copy { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.md-cta-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acc); }
+.md-cta-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.md-cta-eq i { display: block; width: 2.5px; border-radius: 2px; background: var(--acc); animation: ctaEq 0.9s ease-in-out infinite alternate; }
+.md-cta-eq i:nth-child(1) { height: 55%; animation-delay: 0s; }
+.md-cta-eq i:nth-child(2) { height: 100%; animation-delay: 0.2s; }
+.md-cta-eq i:nth-child(3) { height: 40%; animation-delay: 0.35s; }
+.md-cta-copy strong { font-family: var(--font-serif); font-size: clamp(28px, 3.2vw, 36px); font-weight: 400; line-height: 1.05; padding-bottom: 0.04em; }
+.md-cta-copy em { font-style: italic; color: var(--acc); }
+.md-cta-copy small { font-size: 13px; color: var(--ink-2); }
+.md-cta-btn {
+  position: relative;
+  z-index: 1;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--amb);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.2s var(--ease);
+}
+.md-cta:hover .md-cta-btn { transform: translateX(3px); }
+@keyframes ctaEq { from { height: 25%; } to { height: 100%; } }
 
 .plate :deep(.badge img) {
   object-fit: contain;
