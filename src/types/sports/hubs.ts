@@ -80,10 +80,28 @@ export interface TeamRosterPlayer {
   thumb_url: string | null
 }
 
+export interface PlayerStatCategory {
+  title: string
+  labels: string[]
+  rows: Array<{ season: string; stats: string[] }>
+  totals: string[]
+}
+
+export interface PlayerVitals {
+  number?: string | null
+  position?: string | null
+  height?: string | null
+  weight?: string | null
+  foot?: string | null
+  value?: string | null
+  national_team?: string | null
+}
+
 export interface TeamDetailPayload {
   profile: {
     kind: 'team' | 'player'
     sportsdb_team_id: number | null
+    espn_id?: string | null
     name: string
     badge_url: string | null
     banner_url: string | null
@@ -96,12 +114,14 @@ export interface TeamDetailPayload {
     country: string | null
     description: string | null
     website: string | null
+    vitals?: PlayerVitals
   }
   standings: TeamStandingItem[]
   form: TeamFormItem[]
   upcoming: HubEvent[]
   results: HubEvent[]
   roster: TeamRosterPlayer[]
+  player_stats?: PlayerStatCategory[]
 }
 
 export interface SportsSearchPayload {

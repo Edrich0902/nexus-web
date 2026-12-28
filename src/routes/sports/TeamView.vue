@@ -8,7 +8,7 @@ const route = useRoute()
 const detail = ref<TeamDetailPayload | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
-const tab = ref<'fixtures' | 'results' | 'roster' | 'about'>('fixtures')
+const tab = ref<'fixtures' | 'results' | 'roster' | 'stats' | 'about'>('fixtures')
 const teamAccent = ref('#4fc3b4')
 
 const profile = computed(() => detail.value?.profile ?? null)
@@ -72,7 +72,8 @@ async function load(slug: string): Promise<void> {
     const data = await fetchTeamDetail(slug)
     detail.value = data
     teamAccent.value = await sampleAccent(data.profile.badge_url, data.profile.name)
-    if (data.upcoming.length) tab.value = 'fixtures'
+    if (data.player_stats?.length) tab.value = 'stats'
+    else if (data.upcoming.length) tab.value = 'fixtures'
     else if (data.results.length) tab.value = 'results'
     else if (data.roster.length) tab.value = 'roster'
     else tab.value = 'about'
@@ -173,10 +174,26 @@ watch(
           </div>
           <span class="lr-arrow" aria-hidden="true">→</span>
         </RouterLink>
+        <!-- Player Vitals Ribbon (editorial ledger style) -->
+        <div v-else-if="profile.kind === 'player' && profile.vitals" class="ledger-ribbon vitals-ribbon">
+          <div v-if="profile.vitals.number" class="lr-rank">
+            <small>NO.</small>
+            <strong>{{ profile.vitals.number }}</strong>
+          </div>
+          <div class="lr-stats vitals-grid">
+            <div v-if="profile.vitals.position"><small>POS</small><b>{{ profile.vitals.position }}</b></div>
+            <div v-if="profile.vitals.height"><small>HEIGHT</small><b class="mono">{{ profile.vitals.height }}</b></div>
+            <div v-if="profile.vitals.weight"><small>WEIGHT</small><b class="mono">{{ profile.vitals.weight }}</b></div>
+            <div v-if="profile.vitals.foot"><small>FOOT</small><b>{{ profile.vitals.foot }}</b></div>
+            <div v-if="profile.vitals.national_team"><small>COUNTRY</small><b>{{ profile.vitals.national_team }}</b></div>
+            <div v-if="profile.vitals.value" class="pts"><small>VALUE</small><b class="mono">{{ profile.vitals.value }}</b></div>
+          </div>
+        </div>
       </section>
 
       <!-- Clean Tabs (zero bracketed numbers!) -->
       <nav class="open-tabs" aria-label="Team sections">
+        <button v-if="detail?.player_stats?.length" type="button" :class="{ active: tab === 'stats' }" @click="tab = 'stats'">Stats</button>
         <button type="button" :class="{ active: tab === 'fixtures' }" @click="tab = 'fixtures'">Fixtures</button>
         <button type="button" :class="{ active: tab === 'results' }" @click="tab = 'results'">Results</button>
         <button v-if="detail?.roster.length" type="button" :class="{ active: tab === 'roster' }" @click="tab = 'roster'">Squad</button>
@@ -243,6 +260,28 @@ watch(
             </div>
             <span v-if="p.position" class="pos-tag">{{ p.position }}</span>
           </RouterLink>
+        </div>
+
+        <div v-else-if="tab === 'stats'" key="stats" class="pstats-wrap">
+          <div v-for="(cat, ci) in detail?.player_stats" :key="ci" class="pstat-block">
+            <div class="pstat-head">{{ cat.title }}</div>
+            <div class="table-scroll">
+              <table class="pstat-table">
+                <thead>
+                  <tr>
+                    <th class="left">Season</th>
+                    <th v-for="lbl in cat.labels" :key="lbl">{{ lbl }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(r, ri) in cat.rows" :key="ri">
+                    <td class="left mono strong">{{ r.season }}</td>
+                    <td v-for="(val, vi) in r.stats" :key="vi" class="mono">{{ val }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div v-else key="about" class="about-editorial">
@@ -434,6 +473,18 @@ watch(
 .about-editorial { max-width: 72ch; padding: 8px 0; }
 .bio-text { margin: 0 0 18px; font-size: 14.5px; line-height: 1.7; color: var(--ink-2); }
 .site-cta { font-size: 13px; font-weight: 700; color: var(--t-acc); text-decoration: none; }
+
+.vitals-ribbon { grid-template-columns: auto 1fr; }
+.vitals-grid { flex-wrap: wrap; gap: 18px 28px; }
+.pstats-wrap { display: flex; flex-direction: column; gap: 28px; }
+.pstat-head { font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--t-acc); margin-bottom: 10px; }
+.table-scroll { overflow-x: auto; }
+.pstat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pstat-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3); padding: 8px 10px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+.pstat-table td { padding: 11px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); text-align: center; color: var(--ink-2); }
+.pstat-table .left { text-align: left; }
+.pstat-table .strong { color: var(--ink); font-weight: 700; }
+.pstat-table tbody tr:hover td { background: var(--tint); }
 
 .mono { font-family: var(--font-mono); }
 .open-tabs, .open-stage { position: relative; z-index: 1; }

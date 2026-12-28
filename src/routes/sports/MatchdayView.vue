@@ -383,6 +383,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="matchday">
+    <Teleport v-if="focusedEvent" to="body">
+      <div class="md-aurora" :style="{ '--home-c': homeColor, '--away-c': awayColor }" aria-hidden="true">
+        <div class="md-blob left" />
+        <div class="md-blob right" />
+      </div>
+    </Teleport>
+
     <!-- Rich Broadcast Ticker Rail with Team Crests & Status Chips -->
     <div v-if="tickerItems.length" class="md-ticker" aria-label="Live ticker">
       <span class="ticker-badge">
@@ -1071,11 +1078,31 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .matchday {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 22px;
   padding-bottom: 52px;
 }
+.md-aurora {
+  position: fixed;
+  inset: -10% 0 -25%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.md-blob {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.36;
+  transition: background 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.md-blob.left { background: var(--home-c, var(--acc)); top: -120px; left: -60px; }
+.md-blob.right { background: var(--away-c, var(--acc)); top: -100px; right: -60px; }
 
 /* Broadcast Ticker */
 .md-ticker {
@@ -1317,13 +1344,9 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   border-radius: 0;
-  border-inline: 0;
-  background:
-    radial-gradient(ellipse 65% 70% at 8% 0%, color-mix(in srgb, var(--home-c, var(--acc)) 16%, transparent), transparent 68%),
-    radial-gradient(ellipse 65% 70% at 92% 0%, color-mix(in srgb, var(--away-c, var(--ink)) 14%, transparent), transparent 68%),
-    var(--surface);
-  border: 1px solid color-mix(in srgb, var(--home-c, var(--acc)) 26%, var(--line));
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .pitch-wm {
   position: absolute;
@@ -1359,7 +1382,7 @@ onBeforeUnmount(() => {
 .hero-clock-bar { display: flex; align-items: center; gap: 10px; max-width: 440px; width: 100%; margin: 0 auto; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); }
 
 /* Lower Deck */
-.theater-deck { position: relative; z-index: 1; background: color-mix(in srgb, var(--amb) 38%, transparent); border-top: 1px solid var(--line); }
+.theater-deck { position: relative; z-index: 1; background: transparent; border-top: 1px solid var(--line); }
 .deck-tabs { display: flex; gap: 24px; padding: 0 clamp(22px, 3vw, 34px); border-bottom: 1px solid var(--line); }
 .deck-tabs button { position: relative; border: 0; background: transparent; padding: 15px 0; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer; transition: color 0.2s var(--ease); }
 .deck-tabs button:hover { color: var(--ink-2); }
