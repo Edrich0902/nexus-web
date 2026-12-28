@@ -63,8 +63,8 @@ function countdown(iso: string | null): string {
 
 async function sampleColor(url: string | null | undefined, name: string | null | undefined, fallback: string): Promise<string> {
   const n = (name ?? '').toLowerCase()
-  if (/lille|arsenal|liverpool|barcelona|bayern|man united/.test(n)) return '#e5484d'
-  if (/le havre|chelsea|man city|psg|scotland/.test(n)) return '#3b82f6'
+  if (/lille|arsenal|liverpool|barcelona|bayern|man united|england/.test(n)) return '#e5484d'
+  if (/le havre|chelsea|man city|psg|scotland|france/.test(n)) return '#3b82f6'
   if (/australia|wallabies|dortmund/.test(n)) return '#f4c542'
   if (/ireland|springboks|south africa/.test(n)) return '#2ea043'
   if (!url) return fallback
@@ -146,6 +146,11 @@ watch(
         <div class="hub-aurora" :style="{ '--home-c': homeColor, '--away-c': awayColor }" aria-hidden="true">
           <div class="hub-blob left" :class="{ gold: isTourney }" />
           <div class="hub-blob right" :class="{ gold: isTourney }" />
+          <div v-if="!isTourney" class="hero-wm-split">
+            <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="hwm-l" />
+            <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="hwm-r" />
+          </div>
+          <img v-else-if="ev.league_badge_url" :src="ev.league_badge_url" alt="" class="hwm-t" />
         </div>
       </Teleport>
 
@@ -430,10 +435,10 @@ watch(
 .match-stage { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; max-width: 1040px; margin: 0 auto; text-align: center; }
 .side-link { display: flex; flex-direction: column; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
 .side-link:hover .team-title { color: var(--acc); }
-.crest-stage { width: clamp(72px, 9vw, 96px); height: clamp(72px, 9vw, 96px); border-radius: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--amb) 50%, transparent); border: 1px solid var(--line-strong); padding: 12px; }
-.crest-stage.home { border-color: color-mix(in srgb, var(--home-c) 38%, var(--line)); box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--home-c) 55%, transparent); }
-.crest-stage.away { border-color: color-mix(in srgb, var(--away-c) 38%, var(--line)); box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--away-c) 55%, transparent); }
-.crest-stage.gold { border-color: rgba(230, 184, 92, 0.36); box-shadow: 0 18px 40px -16px rgba(230, 184, 92, 0.4); }
+.crest-stage { width: clamp(78px, 9vw, 108px); height: clamp(78px, 9vw, 108px); display: grid; place-items: center; background: transparent; border: 0; padding: 0; }
+.crest-stage.home .crest { filter: drop-shadow(0 12px 28px color-mix(in srgb, var(--home-c) 55%, rgba(0, 0, 0, 0.55))); }
+.crest-stage.away .crest { filter: drop-shadow(0 12px 28px color-mix(in srgb, var(--away-c) 55%, rgba(0, 0, 0, 0.55))); }
+.crest-stage.gold .crest { filter: drop-shadow(0 12px 28px rgba(230, 184, 92, 0.45)); }
 .crest { width: 100%; height: 100%; object-fit: contain; }
 .crest-fb { font-family: var(--font-mono); font-size: 16px; font-weight: 800; color: var(--ink); }
 .crest-fb.gold { color: #e6b85c; }
@@ -526,6 +531,35 @@ watch(
 .hub-blob.left { width: 520px; height: 520px; background: var(--home-c); top: -120px; left: -60px; }
 .hub-blob.right { width: 520px; height: 520px; background: var(--away-c); top: -120px; right: -60px; }
 .hub-blob.gold { background: #e6b85c; opacity: 0.24; }
+.hero-wm-split {
+  position: absolute;
+  inset: 0 0 28%;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.72) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.72) 55%, transparent 100%);
+}
+.hwm-l, .hwm-r {
+  position: absolute;
+  width: min(38vw, 420px);
+  height: min(38vw, 420px);
+  object-fit: contain;
+  top: 6%;
+  opacity: 0.14;
+  filter: blur(2px) saturate(1.25);
+}
+.hwm-l { left: -40px; }
+.hwm-r { right: -40px; }
+.hwm-t {
+  position: absolute;
+  width: min(40vw, 420px);
+  height: min(40vw, 420px);
+  object-fit: contain;
+  left: 50%;
+  top: 4%;
+  transform: translateX(-50%);
+  opacity: 0.11;
+  filter: blur(2px);
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }

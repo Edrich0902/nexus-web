@@ -406,6 +406,10 @@ onBeforeUnmount(() => {
       <div class="md-aurora" :style="{ '--home-c': homeColor, '--away-c': awayColor }" aria-hidden="true">
         <div class="md-blob left" />
         <div class="md-blob right" />
+        <div class="md-wm-split">
+          <img v-if="focusedEvent.home_badge_url" :src="focusedEvent.home_badge_url" alt="" class="md-wm-l" />
+          <img v-if="focusedEvent.away_badge_url" :src="focusedEvent.away_badge_url" alt="" class="md-wm-r" />
+        </div>
       </div>
     </Teleport>
 
@@ -1132,6 +1136,24 @@ onBeforeUnmount(() => {
 }
 .md-blob.left { background: var(--home-c, var(--acc)); top: -120px; left: -60px; }
 .md-blob.right { background: var(--away-c, var(--acc)); top: -100px; right: -60px; }
+.md-wm-split {
+  position: absolute;
+  inset: 0 0 28%;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.7) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.7) 55%, transparent 100%);
+}
+.md-wm-l, .md-wm-r {
+  position: absolute;
+  width: min(38vw, 420px);
+  height: min(38vw, 420px);
+  object-fit: contain;
+  top: 6%;
+  opacity: 0.14;
+  filter: blur(2px) saturate(1.25);
+}
+.md-wm-l { left: -40px; }
+.md-wm-r { right: -40px; }
 
 /* Broadcast Ticker */
 .md-ticker {
