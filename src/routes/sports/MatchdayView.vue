@@ -485,57 +485,116 @@ onBeforeUnmount(() => {
         <Button label="Retry" rounded severity="secondary" @click="loadOverview" />
       </NxEmptyState>
 
-      <!-- ALL LIVE GRID -->
-      <section v-else-if="viewKey === 'grid'" key="grid" class="md-grid">
-        <button
-          v-for="(ev, i) in live"
-          :key="ev.id"
-          type="button"
-          class="md-tile"
-          :style="{ '--i': i }"
-          @click="focusMatch(ev.id)"
-        >
-          <div class="tile-top">
-            <span class="tile-league">{{ ev.league_name || ev.sport_slug }}</span>
-            <span class="clock-chip">
-              <span class="eq-bars sm" aria-hidden="true"><i /><i /><i /></span>
-              {{ ev.live_clock || 'LIVE' }}
-            </span>
-          </div>
+      <!-- ALL LIVE GRID (+ UPCOMING BELOW) -->
+      <div v-else-if="viewKey === 'grid'" key="grid" class="md-live-stage">
+        <section class="md-grid">
+          <button
+            v-for="(ev, i) in live"
+            :key="ev.id"
+            type="button"
+            class="md-tile"
+            :style="{ '--i': i }"
+            @click="focusMatch(ev.id)"
+          >
+            <div class="tile-top">
+              <span class="tile-league">{{ ev.league_name || ev.sport_slug }}</span>
+              <span class="clock-chip">
+                <span class="eq-bars sm" aria-hidden="true"><i /><i /><i /></span>
+                {{ ev.live_clock || 'LIVE' }}
+              </span>
+            </div>
 
-          <div class="tile-match">
-            <div class="tile-side">
-              <div class="crest-well">
-                <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="crest" />
-                <span v-else class="crest-fb">{{ abbr(ev.home_team) }}</span>
+            <div class="tile-match">
+              <div class="tile-side">
+                <div class="crest-well">
+                  <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="crest" />
+                  <span v-else class="crest-fb">{{ abbr(ev.home_team) }}</span>
+                </div>
+                <span class="team-name">{{ ev.home_team }}</span>
               </div>
-              <span class="team-name">{{ ev.home_team }}</span>
-            </div>
 
-            <div class="tile-score" :class="{ flash: scoreFlash[ev.id] }">
-              {{ formatScore(ev) }}
-            </div>
-
-            <div class="tile-side right">
-              <div class="crest-well">
-                <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="crest" />
-                <span v-else class="crest-fb">{{ abbr(ev.away_team) }}</span>
+              <div class="tile-score" :class="{ flash: scoreFlash[ev.id] }">
+                {{ formatScore(ev) }}
               </div>
-              <span class="team-name">{{ ev.away_team }}</span>
+
+              <div class="tile-side right">
+                <div class="crest-well">
+                  <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="crest" />
+                  <span v-else class="crest-fb">{{ abbr(ev.away_team) }}</span>
+                </div>
+                <span class="team-name">{{ ev.away_team }}</span>
+              </div>
             </div>
-          </div>
 
-          <div class="tile-foot">
-            <span class="tile-venue">{{ ev.venue || ev.sport_slug }}</span>
-            <span class="tile-cta">Open live view →</span>
-          </div>
+            <div class="tile-foot">
+              <span class="tile-venue">{{ ev.venue || ev.sport_slug }}</span>
+              <span class="tile-cta">Open live view →</span>
+            </div>
 
-          <!-- Seamless match-clock progress bar along bottom edge -->
-          <div class="match-progress" aria-hidden="true">
-            <i :style="{ width: `${matchProgressPct(ev)}%` }" />
+            <!-- Seamless match-clock progress bar along bottom edge -->
+            <div class="match-progress" aria-hidden="true">
+              <i :style="{ width: `${matchProgressPct(ev)}%` }" />
+            </div>
+          </button>
+        </section>
+
+        <section v-if="upcoming.length" class="up-section">
+          <div class="up-sec-head">
+            <h2 class="up-sec-title">Coming <em>up</em></h2>
+            <span class="up-sec-count">{{ upcoming.length }} {{ upcoming.length === 1 ? 'event' : 'events' }}</span>
           </div>
-        </button>
-      </section>
+          <div class="up-grid">
+            <article
+              v-for="(u, i) in upcoming"
+              :key="u.id"
+              class="up-card"
+              :class="{ tourney: !hasTeams(u) }"
+              :style="{ '--i': i }"
+            >
+              <div class="tile-top">
+                <div class="league-pill">
+                  <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="l-badge-img" />
+                  <span v-else class="l-badge" :class="{ gold: !hasTeams(u) }">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
+                  <span class="tile-league">{{ u.league_name || u.sport_slug }}</span>
+                </div>
+                <span class="up-cd" :class="{ gold: !hasTeams(u) }">{{ countdown(u.starts_at) }}</span>
+              </div>
+
+              <div v-if="hasTeams(u)" class="poster-match">
+                <div class="poster-side">
+                  <div class="poster-crest-well">
+                    <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="poster-crest" />
+                    <span v-else class="crest-fb">{{ abbr(u.home_team) }}</span>
+                  </div>
+                  <span class="poster-team">{{ u.home_team }}</span>
+                </div>
+                <span class="poster-vs">vs</span>
+                <div class="poster-side">
+                  <div class="poster-crest-well">
+                    <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="poster-crest" />
+                    <span v-else class="crest-fb">{{ abbr(u.away_team) }}</span>
+                  </div>
+                  <span class="poster-team">{{ u.away_team }}</span>
+                </div>
+              </div>
+
+              <div v-else class="poster-tourney">
+                <div class="poster-t-badge">
+                  <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="poster-crest" />
+                  <span v-else class="l-badge gold lg">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
+                </div>
+                <strong class="poster-t-title">{{ u.name }}</strong>
+                <span class="poster-t-sub">{{ eventSubtitle(u) }}</span>
+              </div>
+
+              <div class="up-foot">
+                <span class="up-when">{{ formatKickoff(u.starts_at) }}</span>
+                <span v-if="!hasTeams(u)" class="type-tag">Tournament</span>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
 
       <!-- FOCUSED BROADCAST CARD + OTHER LIVE RAIL / BOTTOM ROW (SMOOTH TRANSITION) -->
       <div v-else-if="viewKey === 'focus' && focusedEvent" key="focus">
@@ -1432,6 +1491,12 @@ onBeforeUnmount(() => {
 .rn-match { font-size: 12.5px; font-weight: 600; color: var(--ink); }
 
 /* Upcoming */
+.md-live-stage { display: flex; flex-direction: column; gap: 32px; }
+.up-section { display: flex; flex-direction: column; gap: 14px; }
+.up-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.up-sec-title { margin: 0; font-family: var(--font-serif); font-size: clamp(26px, 3vw, 34px); font-weight: 400; line-height: 1.1; padding-bottom: 0.06em; color: var(--ink); }
+.up-sec-title em { font-style: italic; color: var(--acc); }
+.up-sec-count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.1em; }
 .md-upcoming { display: flex; flex-direction: column; gap: 18px; }
 .next-hero {
   position: relative;
