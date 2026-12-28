@@ -172,7 +172,8 @@ watch(
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  margin-top: -8px;
+  margin-top: calc((var(--shell-top) + 8px) * -1);
+  padding-top: var(--shell-top);
   border-bottom: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
   background: radial-gradient(ellipse 70% 95% at 10% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 68%), var(--surface);
   overflow: hidden;
@@ -187,7 +188,7 @@ watch(
 .meta-line { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
 .desc { margin: 0; padding: 0 clamp(24px, 4vw, 40px) 26px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); padding: 0 4px; overflow-x: auto; }
+.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); padding: 0 4px; flex-wrap: wrap; }
 .open-tabs button { position: relative; border: 0; background: transparent; padding: 12px 0 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap; }
 .open-tabs button.active { color: var(--ink); }
 .open-tabs button.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--acc); border-radius: 2px; }

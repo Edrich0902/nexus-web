@@ -274,7 +274,8 @@ watch(
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  margin-top: -8px;
+  margin-top: calc((var(--shell-top) + 8px) * -1);
+  padding-top: var(--shell-top);
   border-bottom: 1px solid color-mix(in srgb, var(--t-acc) 22%, var(--line));
   background: var(--surface);
 }
@@ -378,7 +379,7 @@ watch(
 .ledger-ribbon:hover .lr-arrow { transform: translateX(4px); color: var(--t-acc); }
 
 /* Clean Open Tabs */
-.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); padding: 0 4px; overflow-x: auto; }
+.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); padding: 0 4px; flex-wrap: wrap; }
 .open-tabs button { position: relative; border: 0; background: transparent; padding: 12px 0 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap; transition: color 0.2s ease; }
 .open-tabs button:hover { color: var(--ink-2); }
 .open-tabs button.active { color: var(--ink); }

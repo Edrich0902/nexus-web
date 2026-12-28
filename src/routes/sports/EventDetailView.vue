@@ -410,8 +410,8 @@ watch(
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  margin-top: -8px;
-  padding: 20px clamp(24px, 4vw, 48px) 42px;
+  margin-top: calc((var(--shell-top) + 8px) * -1);
+  padding: calc(var(--shell-top) + 20px) clamp(24px, 4vw, 48px) 42px;
   border-bottom: 1px solid var(--line);
   background:
     radial-gradient(ellipse 58% 95% at 8% 10%, color-mix(in srgb, var(--home-c) 26%, transparent), transparent 68%),
@@ -464,7 +464,7 @@ watch(
 .t-copy small { font-size: 12px; color: var(--ink-3); }
 
 /* Open Tabs */
-.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .open-tabs button { position: relative; border: 0; background: transparent; padding: 12px 0 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap; }
 .open-tabs button:hover { color: var(--ink-2); }
 .open-tabs button.active { color: var(--ink); }

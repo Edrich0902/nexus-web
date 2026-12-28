@@ -11,8 +11,9 @@ const route = useRoute()
 const auth = useAuthStore()
 const command = useCommandStore()
 
+const TRANSPARENT_ROUTES = new Set(['spotify', 'sports-event', 'sports-league', 'sports-team'])
 const scrolled = ref(false)
-const transparent = computed(() => route.name === 'spotify' && !scrolled.value)
+const transparent = computed(() => TRANSPARENT_ROUTES.has(String(route.name ?? '')) && !scrolled.value)
 
 function onScroll(): void {
   scrolled.value = (window.scrollY || document.documentElement.scrollTop || 0) > 12
