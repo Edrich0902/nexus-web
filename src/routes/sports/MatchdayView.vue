@@ -123,6 +123,7 @@ function ringCircumference(): number {
 let overviewTimer: ReturnType<typeof setInterval> | null = null
 let statsTimer: ReturnType<typeof setInterval> | null = null
 let clockTimer: ReturnType<typeof setInterval> | null = null
+let overviewReqId = 0
 
 const focusedEvent = computed(() => live.value.find((e) => e.id === focusedId.value) ?? null)
 const otherLive = computed(() => live.value.filter((e) => e.id !== focusedId.value))
@@ -180,9 +181,11 @@ function matchProgressPct(e: MatchdayEvent): number {
 }
 
 async function loadOverview(): Promise<void> {
+  const reqId = ++overviewReqId
   try {
     const prevScores = new Map(live.value.map((e) => [e.id, `${e.home_score}-${e.away_score}`]))
     const data = await fetchMatchdayOverview()
+    if (reqId !== overviewReqId) return
     for (const ev of data.live) {
       const old = prevScores.get(ev.id)
       const cur = `${ev.home_score}-${ev.away_score}`
@@ -303,14 +306,16 @@ watch(focusedId, (id) => {
   if (id != null) {
     void loadStats(id)
     statsTimer = setInterval(() => {
-      if (focusedId.value === id) void loadStats(id)
+      if (document.visibilityState === 'visible' && focusedId.value === id) void loadStats(id)
     }, 25000)
   }
 })
 
 onMounted(() => {
   void loadOverview()
-  overviewTimer = setInterval(() => void loadOverview(), 30000)
+  overviewTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') void loadOverview()
+  }, 30000)
   clockTimer = setInterval(() => {
     nowMs.value = Date.now()
   }, 30000)
