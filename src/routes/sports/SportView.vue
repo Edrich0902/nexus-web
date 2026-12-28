@@ -83,14 +83,13 @@ const state = computed<ViewState>(() => {
   return o.leagues.length || o.upcoming.length || o.recent.length ? 'ready' : 'empty'
 })
 
-const nav = computed<PillNavItem[]>(() => [
-  { key: 'matchday', label: 'Matchday', to: { name: 'sports-matchday' } },
-  ...(Object.keys(SPORT_LABELS) as SportsSlug[]).map((s) => ({
+const nav = computed<PillNavItem[]>(() =>
+  (Object.keys(SPORT_LABELS) as SportsSlug[]).map((s) => ({
     key: s,
     label: SPORT_LABELS[s],
     to: { name: 'sports-sport', params: { sport: s } },
   })),
-])
+)
 
 function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string }): boolean {
   if (favoritesOnly.value) {
@@ -260,6 +259,23 @@ const fields = computed<CollectionField[]>(() => {
     </template>
 
     <div class="blocks">
+      <RouterLink to="/sports/matchday" class="md-cta" :class="{ live: hasLive }">
+        <div class="md-cta-left">
+          <span class="md-cta-pill">{{ hasLive ? `${live.length} LIVE` : 'MATCHDAY' }}</span>
+          <div class="md-cta-copy">
+            <strong>Live scores &amp; match center</strong>
+            <small>
+              {{
+                live.length
+                  ? 'Tap in for live stats, timelines, lineups & as-it-stands tables'
+                  : 'Realtime stats, lineups, standings & upcoming fixtures'
+              }}
+            </small>
+          </div>
+        </div>
+        <span class="md-cta-btn">Open Matchday →</span>
+      </RouterLink>
+
       <div class="filters">
         <input
           v-model="teamQuery"
@@ -330,8 +346,10 @@ const fields = computed<CollectionField[]>(() => {
         <NxSectionHeader title="Competitions we follow" />
         <ul class="leagues">
           <li v-for="l in leagues" :key="l.id">
-            <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="22" />
-            <span>{{ l.name }}</span>
+            <RouterLink :to="`/sports/leagues/${l.id}`" class="league-link">
+              <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="22" />
+              <span>{{ l.name }}</span>
+            </RouterLink>
             <button
               type="button"
               class="league-star"
@@ -355,6 +373,69 @@ const fields = computed<CollectionField[]>(() => {
   display: grid;
   place-items: center;
   background: var(--surface-2);
+}
+
+.league-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.league-link:hover {
+  color: var(--acc);
+}
+
+.md-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--acc) 26%, var(--line));
+  text-decoration: none;
+  color: var(--ink);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.md-cta:hover {
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--acc) 55%, var(--line));
+}
+.md-cta-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.md-cta-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  color: var(--acc);
+  flex-shrink: 0;
+}
+.md-cta-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.md-cta-copy strong { font-size: 15px; font-weight: 600; color: var(--ink); }
+.md-cta-copy small { font-size: 12.5px; color: var(--ink-3); }
+.md-cta-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--tint-2);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.md-cta:hover .md-cta-btn {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--amb);
 }
 
 .plate :deep(.badge img) {

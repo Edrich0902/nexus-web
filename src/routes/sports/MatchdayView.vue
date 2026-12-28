@@ -1,8 +1,27 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import NxEmptyState from '@design/components/NxEmptyState.vue'
 import { fetchMatchdayEventStats, fetchMatchdayOverview } from '@services/sports/matchday.service'
 import type { MatchdayEvent, MatchdayEventStats } from '@/types/sports/matchday'
+
+const router = useRouter()
+
+function openEvent(id: number): void {
+  void router.push(`/sports/events/${id}`)
+}
+
+function openLeague(id: number | null | undefined, ev?: Event): void {
+  if (!id) return
+  ev?.stopPropagation()
+  void router.push(`/sports/leagues/${id}`)
+}
+
+function openTeam(name: string | null | undefined, ev?: Event): void {
+  if (!name?.trim()) return
+  ev?.stopPropagation()
+  void router.push(`/sports/teams/${encodeURIComponent(name)}`)
+}
 
 type FocusTab = 'stats' | 'timeline' | 'lineups' | 'table' | 'info'
 type FocusLayout = 'rail' | 'strip'
@@ -130,26 +149,79 @@ const otherLive = computed(() => live.value.filter((e) => e.id !== focusedId.val
 const nextUp = computed(() => upcoming.value[0] ?? null)
 const restUpcoming = computed(() => upcoming.value.slice(1))
 
+function quickTeamColor(name: string | null | undefined, side: 'home' | 'away'): string {
+  const n = (name ?? '').toLowerCase()
+  if (/ireland|springboks|south africa|celtic|section paloise/.test(n)) return '#2ea043'
+  if (/england|arsenal|liverpool|bayern|atlético|barcelona|lille/.test(n)) return '#e5484d'
+  if (/scotland|chelsea|man city|brighton|le havre|france/.test(n)) return '#3b82f6'
+  if (/portugal|rayo|wales/.test(n)) return '#d94848'
+  if (/australia|wallabies|dortmund|stade rochelais/.test(n)) return '#f4c542'
+  if (/tottenham|spurs|new zealand|all blacks/.test(n)) return '#9fb6d1'
+  return side === 'home' ? '#4fc3b4' : '#7ea6d6'
+}
+
+function eventCardStyle(u: MatchdayEvent, i: number): Record<string, string> {
+  return {
+    '--i': String(i),
+    '--hc': quickTeamColor(u.home_team, 'home'),
+    '--ac': quickTeamColor(u.away_team, 'away'),
+  }
+}
+
+function hasTeams(e: MatchdayEvent): boolean {
+  return Boolean(e.home_team?.trim() && e.away_team?.trim())
+}
+
+function leagueAbbr(name: string | null): string {
+  if (!name) return 'SP'
+  const clean = name.trim()
+  if (/premier league/i.test(clean)) return 'PL'
+  if (/champions league/i.test(clean)) return 'UCL'
+  if (/la liga/i.test(clean)) return 'LL'
+  if (/bundesliga/i.test(clean)) return 'BUN'
+  if (/top 14/i.test(clean)) return 'T14'
+  if (/six nations/i.test(clean)) return '6N'
+  if (/united rugby/i.test(clean)) return 'URC'
+  if (/pga/i.test(clean)) return 'PGA'
+  if (/european tour|dp world/i.test(clean)) return 'ET'
+  const words = clean.split(/\s+/).filter(Boolean)
+  if (words.length >= 2) return words.slice(0, 3).map((w) => w[0]).join('').toUpperCase()
+  return clean.slice(0, 3).toUpperCase()
+}
+
+function eventSubtitle(e: MatchdayEvent): string {
+  const parts = [e.venue, e.country].filter((p): p is string => Boolean(p?.trim()))
+  return parts.join(' · ') || e.league_name || e.sport_slug
+}
+
 const tickerItems = computed(() => {
   const fromLive = live.value.map((e) => ({
     key: `live-${e.id}`,
     isLive: true,
+    isTournament: !hasTeams(e),
     id: e.id,
+    title: e.name,
     home: e.home_team,
     away: e.away_team,
     homeBadge: e.home_badge_url,
     awayBadge: e.away_badge_url,
+    leagueBadge: e.league_badge_url,
+    leagueLabel: e.league_name || e.sport_slug,
     mid: formatScore(e),
     badge: e.live_clock || 'LIVE',
   }))
   const fromUp = upcoming.value.slice(0, 6).map((u) => ({
     key: `up-${u.id}`,
     isLive: false,
+    isTournament: !hasTeams(u),
     id: u.id,
+    title: u.name,
     home: u.home_team,
     away: u.away_team,
     homeBadge: u.home_badge_url,
     awayBadge: u.away_badge_url,
+    leagueBadge: u.league_badge_url,
+    leagueLabel: u.league_name || u.sport_slug,
     mid: 'vs',
     badge: countdown(u.starts_at),
   }))
@@ -330,6 +402,17 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="matchday">
+    <Teleport v-if="focusedEvent" to="body">
+      <div class="md-aurora" :style="{ '--home-c': homeColor, '--away-c': awayColor }" aria-hidden="true">
+        <div class="md-blob left" />
+        <div class="md-blob right" />
+        <div class="md-wm-split">
+          <img v-if="focusedEvent.home_badge_url" :src="focusedEvent.home_badge_url" alt="" class="md-wm-l" />
+          <img v-if="focusedEvent.away_badge_url" :src="focusedEvent.away_badge_url" alt="" class="md-wm-r" />
+        </div>
+      </div>
+    </Teleport>
+
     <!-- Rich Broadcast Ticker Rail with Team Crests & Status Chips -->
     <div v-if="tickerItems.length" class="md-ticker" aria-label="Live ticker">
       <span class="ticker-badge">
@@ -344,17 +427,24 @@ onBeforeUnmount(() => {
             :key="`a-${item.key}-${i}`"
             :type="item.isLive ? 'button' : undefined"
             class="tk-chip"
-            :class="{ live: item.isLive }"
+            :class="{ live: item.isLive, tourney: item.isTournament }"
             @click="item.isLive && focusMatch(item.id)"
           >
-            <span class="tk-status">{{ item.isLive ? 'LIVE' : 'NEXT' }}</span>
-            <img v-if="item.homeBadge" :src="item.homeBadge" alt="" class="tk-crest" />
-            <span v-else class="tk-fb">{{ abbr(item.home) }}</span>
-            <strong class="tk-team">{{ item.home }}</strong>
-            <span class="tk-mid">{{ item.mid }}</span>
-            <strong class="tk-team">{{ item.away }}</strong>
-            <img v-if="item.awayBadge" :src="item.awayBadge" alt="" class="tk-crest" />
-            <span v-else class="tk-fb">{{ abbr(item.away) }}</span>
+            <span class="tk-status">{{ item.isLive ? 'LIVE' : item.isTournament ? 'EVENT' : 'NEXT' }}</span>
+            <template v-if="item.isTournament">
+              <img v-if="item.leagueBadge" :src="item.leagueBadge" alt="" class="tk-crest" />
+              <span v-else class="tk-fb gold">{{ leagueAbbr(item.leagueLabel) }}</span>
+              <strong class="tk-team">{{ item.title }}</strong>
+            </template>
+            <template v-else>
+              <img v-if="item.homeBadge" :src="item.homeBadge" alt="" class="tk-crest" />
+              <span v-else class="tk-fb">{{ abbr(item.home) }}</span>
+              <strong class="tk-team">{{ item.home }}</strong>
+              <span class="tk-mid">{{ item.mid }}</span>
+              <strong class="tk-team">{{ item.away }}</strong>
+              <img v-if="item.awayBadge" :src="item.awayBadge" alt="" class="tk-crest" />
+              <span v-else class="tk-fb">{{ abbr(item.away) }}</span>
+            </template>
             <span class="tk-time">{{ item.badge }}</span>
           </component>
 
@@ -364,19 +454,26 @@ onBeforeUnmount(() => {
             :key="`b-${item.key}-${i}`"
             :type="item.isLive ? 'button' : undefined"
             class="tk-chip"
-            :class="{ live: item.isLive }"
+            :class="{ live: item.isLive, tourney: item.isTournament }"
             aria-hidden="true"
             tabindex="-1"
             @click="item.isLive && focusMatch(item.id)"
           >
-            <span class="tk-status">{{ item.isLive ? 'LIVE' : 'NEXT' }}</span>
-            <img v-if="item.homeBadge" :src="item.homeBadge" alt="" class="tk-crest" />
-            <span v-else class="tk-fb">{{ abbr(item.home) }}</span>
-            <strong class="tk-team">{{ item.home }}</strong>
-            <span class="tk-mid">{{ item.mid }}</span>
-            <strong class="tk-team">{{ item.away }}</strong>
-            <img v-if="item.awayBadge" :src="item.awayBadge" alt="" class="tk-crest" />
-            <span v-else class="tk-fb">{{ abbr(item.away) }}</span>
+            <span class="tk-status">{{ item.isLive ? 'LIVE' : item.isTournament ? 'EVENT' : 'NEXT' }}</span>
+            <template v-if="item.isTournament">
+              <img v-if="item.leagueBadge" :src="item.leagueBadge" alt="" class="tk-crest" />
+              <span v-else class="tk-fb gold">{{ leagueAbbr(item.leagueLabel) }}</span>
+              <strong class="tk-team">{{ item.title }}</strong>
+            </template>
+            <template v-else>
+              <img v-if="item.homeBadge" :src="item.homeBadge" alt="" class="tk-crest" />
+              <span v-else class="tk-fb">{{ abbr(item.home) }}</span>
+              <strong class="tk-team">{{ item.home }}</strong>
+              <span class="tk-mid">{{ item.mid }}</span>
+              <strong class="tk-team">{{ item.away }}</strong>
+              <img v-if="item.awayBadge" :src="item.awayBadge" alt="" class="tk-crest" />
+              <span v-else class="tk-fb">{{ abbr(item.away) }}</span>
+            </template>
             <span class="tk-time">{{ item.badge }}</span>
           </component>
         </div>
@@ -437,57 +534,129 @@ onBeforeUnmount(() => {
         <Button label="Retry" rounded severity="secondary" @click="loadOverview" />
       </NxEmptyState>
 
-      <!-- ALL LIVE GRID -->
-      <section v-else-if="viewKey === 'grid'" key="grid" class="md-grid">
-        <button
-          v-for="(ev, i) in live"
-          :key="ev.id"
-          type="button"
-          class="md-tile"
-          :style="{ '--i': i }"
-          @click="focusMatch(ev.id)"
-        >
-          <div class="tile-top">
-            <span class="tile-league">{{ ev.league_name || ev.sport_slug }}</span>
-            <span class="clock-chip">
-              <span class="eq-bars sm" aria-hidden="true"><i /><i /><i /></span>
-              {{ ev.live_clock || 'LIVE' }}
-            </span>
-          </div>
+      <!-- ALL LIVE GRID (+ UPCOMING BELOW) -->
+      <div v-else-if="viewKey === 'grid'" key="grid" class="md-live-stage">
+        <section class="md-grid">
+          <button
+            v-for="(ev, i) in live"
+            :key="ev.id"
+            type="button"
+            class="md-tile"
+            :style="{ '--i': i }"
+            @click="focusMatch(ev.id)"
+          >
+            <div class="tile-top">
+              <span class="tile-league">{{ ev.league_name || ev.sport_slug }}</span>
+              <span class="clock-chip">
+                <span class="eq-bars sm" aria-hidden="true"><i /><i /><i /></span>
+                {{ ev.live_clock || 'LIVE' }}
+              </span>
+            </div>
 
-          <div class="tile-match">
-            <div class="tile-side">
-              <div class="crest-well">
-                <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="crest" />
-                <span v-else class="crest-fb">{{ abbr(ev.home_team) }}</span>
+            <div class="tile-match">
+              <div class="tile-side">
+                <div class="crest-well">
+                  <img v-if="ev.home_badge_url" :src="ev.home_badge_url" alt="" class="crest" />
+                  <span v-else class="crest-fb">{{ abbr(ev.home_team) }}</span>
+                </div>
+                <span class="team-name">{{ ev.home_team }}</span>
               </div>
-              <span class="team-name">{{ ev.home_team }}</span>
-            </div>
 
-            <div class="tile-score" :class="{ flash: scoreFlash[ev.id] }">
-              {{ formatScore(ev) }}
-            </div>
-
-            <div class="tile-side right">
-              <div class="crest-well">
-                <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="crest" />
-                <span v-else class="crest-fb">{{ abbr(ev.away_team) }}</span>
+              <div class="tile-score" :class="{ flash: scoreFlash[ev.id] }">
+                {{ formatScore(ev) }}
               </div>
-              <span class="team-name">{{ ev.away_team }}</span>
+
+              <div class="tile-side right">
+                <div class="crest-well">
+                  <img v-if="ev.away_badge_url" :src="ev.away_badge_url" alt="" class="crest" />
+                  <span v-else class="crest-fb">{{ abbr(ev.away_team) }}</span>
+                </div>
+                <span class="team-name">{{ ev.away_team }}</span>
+              </div>
             </div>
-          </div>
 
-          <div class="tile-foot">
-            <span class="tile-venue">{{ ev.venue || ev.sport_slug }}</span>
-            <span class="tile-cta">Open live view →</span>
-          </div>
+            <!-- Inset broadcast clock track -->
+            <div class="tile-clock-bar" aria-hidden="true">
+              <span>KO</span>
+              <div class="clock-track inset">
+                <i :style="{ width: `${matchProgressPct(ev)}%` }" />
+              </div>
+              <span>{{ ev.sport_slug === 'rugby' ? "80'" : "90'" }}</span>
+            </div>
 
-          <!-- Seamless match-clock progress bar along bottom edge -->
-          <div class="match-progress" aria-hidden="true">
-            <i :style="{ width: `${matchProgressPct(ev)}%` }" />
+            <div class="tile-foot">
+              <span class="tile-venue">{{ ev.venue || ev.sport_slug }}</span>
+              <span class="tile-cta">Open live view →</span>
+            </div>
+          </button>
+        </section>
+
+        <section v-if="upcoming.length" class="up-section">
+          <div class="up-sec-head">
+            <h2 class="up-sec-title">Coming <em>up</em></h2>
+            <span class="up-sec-count">{{ upcoming.length }} {{ upcoming.length === 1 ? 'event' : 'events' }}</span>
           </div>
-        </button>
-      </section>
+          <div class="up-grid">
+            <article
+              v-for="(u, i) in upcoming"
+              :key="u.id"
+              class="up-card clickable"
+              :class="{ tourney: !hasTeams(u) }"
+              :style="eventCardStyle(u, i)"
+              role="link"
+              tabindex="0"
+              @click="openEvent(u.id)"
+              @keydown.enter="openEvent(u.id)"
+            >
+              <div v-if="hasTeams(u)" class="up-split-wm" aria-hidden="true">
+                <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="wm-l" />
+                <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="wm-r" />
+              </div>
+              <img v-else-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="up-t-wm" aria-hidden="true" />
+              <div class="tile-top">
+                <div class="league-pill" :class="{ linkable: Boolean(u.sports_league_id) }" @click="openLeague(u.sports_league_id, $event)">
+                  <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="l-badge-img" />
+                  <span v-else class="l-badge" :class="{ gold: !hasTeams(u) }">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
+                  <span class="tile-league">{{ u.league_name || u.sport_slug }}</span>
+                </div>
+                <span class="up-cd" :class="{ gold: !hasTeams(u) }">{{ countdown(u.starts_at) }}</span>
+              </div>
+
+              <div v-if="hasTeams(u)" class="poster-match">
+                <div class="poster-side linkable" @click="openTeam(u.home_team, $event)">
+                  <div class="poster-crest-well">
+                    <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="poster-crest" />
+                    <span v-else class="crest-fb">{{ abbr(u.home_team) }}</span>
+                  </div>
+                  <span class="poster-team">{{ u.home_team }}</span>
+                </div>
+                <span class="poster-vs">vs</span>
+                <div class="poster-side linkable" @click="openTeam(u.away_team, $event)">
+                  <div class="poster-crest-well">
+                    <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="poster-crest" />
+                    <span v-else class="crest-fb">{{ abbr(u.away_team) }}</span>
+                  </div>
+                  <span class="poster-team">{{ u.away_team }}</span>
+                </div>
+              </div>
+
+              <div v-else class="poster-tourney">
+                <div class="poster-t-badge">
+                  <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="poster-crest" />
+                  <span v-else class="l-badge gold lg">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
+                </div>
+                <strong class="poster-t-title">{{ u.name }}</strong>
+                <span class="poster-t-sub">{{ eventSubtitle(u) }}</span>
+              </div>
+
+              <div class="up-foot">
+                <span class="up-when">{{ formatKickoff(u.starts_at) }}</span>
+                <span v-if="!hasTeams(u)" class="type-tag">Tournament</span>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
 
       <!-- FOCUSED BROADCAST CARD + OTHER LIVE RAIL / BOTTOM ROW (SMOOTH TRANSITION) -->
       <div v-else-if="viewKey === 'focus' && focusedEvent" key="focus">
@@ -510,7 +679,13 @@ onBeforeUnmount(() => {
                   <!-- Scoreboard Top -->
                   <div class="theater-top">
                     <div class="tile-top">
-                      <span class="tile-league">{{ focusedEvent.league_name || focusedEvent.sport_slug }}</span>
+                      <span
+                        class="tile-league"
+                        :class="{ linkable: Boolean(focusedEvent.sports_league_id) }"
+                        @click="openLeague(focusedEvent.sports_league_id, $event)"
+                      >
+                        {{ focusedEvent.league_name || focusedEvent.sport_slug }}
+                      </span>
                       <span class="clock-badge">
                         <span class="eq-bars sm" aria-hidden="true"><i /><i /><i /></span>
                         {{ focusedEvent.live_clock || 'LIVE' }}
@@ -518,7 +693,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="hero-match">
-                      <div class="hero-side">
+                      <div class="hero-side linkable" @click="openTeam(focusedEvent.home_team, $event)">
                         <div class="hero-crest-well">
                           <img v-if="focusedEvent.home_badge_url" :src="focusedEvent.home_badge_url" alt="" class="hero-crest" />
                           <span v-else class="crest-fb lg">{{ abbr(focusedEvent.home_team) }}</span>
@@ -533,7 +708,7 @@ onBeforeUnmount(() => {
                         <span class="hero-venue">{{ stats?.venue || focusedEvent.venue || focusedEvent.sport_slug }}</span>
                       </div>
 
-                      <div class="hero-side right">
+                      <div class="hero-side right linkable" @click="openTeam(focusedEvent.away_team, $event)">
                         <div class="hero-crest-well">
                           <img v-if="focusedEvent.away_badge_url" :src="focusedEvent.away_badge_url" alt="" class="hero-crest" />
                           <span v-else class="crest-fb lg">{{ abbr(focusedEvent.away_team) }}</span>
@@ -653,16 +828,16 @@ onBeforeUnmount(() => {
                         <div v-else-if="activeTab === 'lineups'" key="s-lineups" class="lineups-grid">
                           <template v-if="stats?.lineups?.home.length || stats?.lineups?.away.length">
                             <div class="lu-col home">
-                              <div class="lu-head">{{ focusedEvent.home_team }}</div>
-                              <div v-for="(p, i) in stats.lineups.home" :key="`h-${p.name}-${i}`" class="lu-row">
+                              <div class="lu-head linkable" @click="openTeam(focusedEvent.home_team, $event)">{{ focusedEvent.home_team }}</div>
+                              <div v-for="(p, i) in stats.lineups.home" :key="`h-${p.name}-${i}`" class="lu-row linkable" @click="openTeam(p.name, $event)">
                                 <span class="lu-num">{{ p.jersey || '—' }}</span>
                                 <span class="lu-name">{{ p.name }}</span>
                                 <span v-if="p.position" class="lu-pos">{{ p.position }}</span>
                               </div>
                             </div>
                             <div class="lu-col away">
-                              <div class="lu-head">{{ focusedEvent.away_team }}</div>
-                              <div v-for="(p, i) in stats.lineups.away" :key="`a-${p.name}-${i}`" class="lu-row">
+                              <div class="lu-head linkable" @click="openTeam(focusedEvent.away_team, $event)">{{ focusedEvent.away_team }}</div>
+                              <div v-for="(p, i) in stats.lineups.away" :key="`a-${p.name}-${i}`" class="lu-row linkable" @click="openTeam(p.name, $event)">
                                 <span class="lu-num">{{ p.jersey || '—' }}</span>
                                 <span class="lu-name">{{ p.name }}</span>
                                 <span v-if="p.position" class="lu-pos">{{ p.position }}</span>
@@ -793,7 +968,9 @@ onBeforeUnmount(() => {
                 <p>You're watching the only fixture in play right now.</p>
                 <div v-if="nextUp" class="rail-next">
                   <span class="rn-label">Up next · {{ countdown(nextUp.starts_at) }}</span>
-                  <span class="rn-match">{{ nextUp.home_team }} vs {{ nextUp.away_team }}</span>
+                  <span class="rn-match">
+                    {{ hasTeams(nextUp) ? `${nextUp.home_team} vs ${nextUp.away_team}` : nextUp.name }}
+                  </span>
                 </div>
               </div>
             </aside>
@@ -803,16 +980,29 @@ onBeforeUnmount(() => {
 
       <!-- NOTHING LIVE → FEATURED NEXT UP + SCHEDULE -->
       <section v-else key="upcoming" class="md-upcoming">
-        <article v-if="nextUp" class="next-hero">
-          <svg class="pitch-wm" viewBox="0 0 600 260" fill="none" aria-hidden="true">
+        <article
+          v-if="nextUp"
+          class="next-hero clickable"
+          :class="{ tourney: !hasTeams(nextUp) }"
+          role="link"
+          tabindex="0"
+          @click="openEvent(nextUp.id)"
+          @keydown.enter="openEvent(nextUp.id)"
+        >
+          <svg v-if="hasTeams(nextUp)" class="pitch-wm" viewBox="0 0 600 260" fill="none" aria-hidden="true">
             <line x1="300" y1="0" x2="300" y2="260" stroke="currentColor" stroke-width="1" />
             <circle cx="300" cy="130" r="68" stroke="currentColor" stroke-width="1" />
           </svg>
           <div class="tile-top">
-            <span class="tile-league">{{ nextUp.league_name || nextUp.sport_slug }}</span>
-            <span class="clock-badge">{{ countdown(nextUp.starts_at) }}</span>
+            <div class="league-pill">
+              <img v-if="nextUp.league_badge_url" :src="nextUp.league_badge_url" alt="" class="l-badge-img" />
+              <span v-else class="l-badge" :class="{ gold: !hasTeams(nextUp) }">{{ leagueAbbr(nextUp.league_name || nextUp.sport_slug) }}</span>
+              <span class="tile-league">{{ nextUp.league_name || nextUp.sport_slug }}</span>
+            </div>
+            <span v-if="!hasTeams(nextUp)" class="type-tag">Tournament</span>
+            <span v-else class="clock-badge">{{ countdown(nextUp.starts_at) }}</span>
           </div>
-          <div class="hero-match">
+          <div v-if="hasTeams(nextUp)" class="hero-match">
             <div class="hero-side">
               <div class="hero-crest-well">
                 <img v-if="nextUp.home_badge_url" :src="nextUp.home_badge_url" alt="" class="hero-crest" />
@@ -832,21 +1022,80 @@ onBeforeUnmount(() => {
               <span class="hero-team">{{ nextUp.away_team }}</span>
             </div>
           </div>
+          <div v-else class="hero-tourney-body">
+            <div class="hero-t-badge">
+              <img v-if="nextUp.league_badge_url" :src="nextUp.league_badge_url" alt="" class="hero-crest" />
+              <span v-else class="l-badge gold xl">{{ leagueAbbr(nextUp.league_name || nextUp.sport_slug) }}</span>
+            </div>
+            <div class="hero-t-text">
+              <h2>{{ nextUp.name }}</h2>
+              <p>{{ eventSubtitle(nextUp) }}</p>
+            </div>
+            <div class="hero-t-when">
+              <span class="hero-t-cd">{{ countdown(nextUp.starts_at) }}</span>
+              <small>{{ formatKickoff(nextUp.starts_at) }}</small>
+            </div>
+          </div>
         </article>
 
         <div v-if="restUpcoming.length" class="up-grid">
-          <div v-for="(u, i) in restUpcoming" :key="u.id" class="up-card" :style="{ '--i': i }">
+          <article
+            v-for="(u, i) in restUpcoming"
+            :key="u.id"
+            class="up-card clickable"
+            :class="{ tourney: !hasTeams(u) }"
+            :style="eventCardStyle(u, i)"
+            role="link"
+            tabindex="0"
+            @click="openEvent(u.id)"
+            @keydown.enter="openEvent(u.id)"
+          >
+            <div v-if="hasTeams(u)" class="up-split-wm" aria-hidden="true">
+              <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="wm-l" />
+              <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="wm-r" />
+            </div>
+            <img v-else-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="up-t-wm" aria-hidden="true" />
             <div class="tile-top">
-              <span class="tile-league">{{ u.league_name || u.sport_slug }}</span>
-              <span class="up-cd">{{ countdown(u.starts_at) }}</span>
+              <div class="league-pill">
+                <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="l-badge-img" />
+                <span v-else class="l-badge" :class="{ gold: !hasTeams(u) }">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
+                <span class="tile-league">{{ u.league_name || u.sport_slug }}</span>
+              </div>
+              <span class="up-cd" :class="{ gold: !hasTeams(u) }">{{ countdown(u.starts_at) }}</span>
             </div>
-            <div class="up-match">
-              <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="up-crest" />
-              <strong>{{ u.home_team }} <em>vs</em> {{ u.away_team }}</strong>
-              <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="up-crest" />
+
+            <div v-if="hasTeams(u)" class="poster-match">
+              <div class="poster-side">
+                <div class="poster-crest-well">
+                  <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="poster-crest" />
+                  <span v-else class="crest-fb">{{ abbr(u.home_team) }}</span>
+                </div>
+                <span class="poster-team">{{ u.home_team }}</span>
+              </div>
+              <span class="poster-vs">vs</span>
+              <div class="poster-side">
+                <div class="poster-crest-well">
+                  <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="poster-crest" />
+                  <span v-else class="crest-fb">{{ abbr(u.away_team) }}</span>
+                </div>
+                <span class="poster-team">{{ u.away_team }}</span>
+              </div>
             </div>
-            <span class="up-when">{{ formatKickoff(u.starts_at) }}</span>
-          </div>
+
+            <div v-else class="poster-tourney">
+              <div class="poster-t-badge">
+                <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="poster-crest" />
+                <span v-else class="l-badge gold lg">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
+              </div>
+              <strong class="poster-t-title">{{ u.name }}</strong>
+              <span class="poster-t-sub">{{ eventSubtitle(u) }}</span>
+            </div>
+
+            <div class="up-foot">
+              <span class="up-when">{{ formatKickoff(u.starts_at) }}</span>
+              <span v-if="!hasTeams(u)" class="type-tag">Tournament</span>
+            </div>
+          </article>
         </div>
 
         <NxEmptyState
@@ -862,11 +1111,49 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .matchday {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 22px;
   padding-bottom: 52px;
 }
+.md-aurora {
+  position: fixed;
+  inset: -10% 0 -25%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.md-blob {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.36;
+  transition: background 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.md-blob.left { background: var(--home-c, var(--acc)); top: -120px; left: -60px; }
+.md-blob.right { background: var(--away-c, var(--acc)); top: -100px; right: -60px; }
+.md-wm-split {
+  position: absolute;
+  inset: 0 0 28%;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.7) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.7) 55%, transparent 100%);
+}
+.md-wm-l, .md-wm-r {
+  position: absolute;
+  width: min(38vw, 420px);
+  height: min(38vw, 420px);
+  object-fit: contain;
+  top: 6%;
+  opacity: 0.14;
+  filter: blur(2px) saturate(1.25);
+}
+.md-wm-l { left: -40px; }
+.md-wm-r { right: -40px; }
 
 /* Broadcast Ticker */
 .md-ticker {
@@ -1032,7 +1319,7 @@ onBeforeUnmount(() => {
 .md-tile {
   position: relative;
   overflow: hidden;
-  padding: 22px 22px 26px;
+  padding: 22px 22px 18px;
   border-radius: var(--r-xl);
   background:
     radial-gradient(ellipse 95% 110% at 50% -18%, color-mix(in srgb, var(--acc) 17%, transparent), transparent 72%),
@@ -1083,6 +1370,12 @@ onBeforeUnmount(() => {
 .tile-score { font-family: var(--font-mono); font-size: 28px; font-weight: 800; color: var(--acc); white-space: nowrap; transition: transform 0.3s ease; }
 .tile-score.flash, .hero-score.flash { animation: scorePop 0.9s ease; }
 
+.tile-clock-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-3); }
+.clock-track.inset { position: relative; flex: 1; height: 4px; border-radius: 999px; background: var(--tint-2); overflow: visible; }
+.clock-track.inset::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line-strong); }
+.clock-track.inset i { position: relative; display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.clock-track.inset i::after { content: ''; position: absolute; right: -3px; top: 50%; transform: translateY(-50%); width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+
 .tile-foot { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
 .tile-venue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-cta { color: var(--acc); font-weight: 600; flex-shrink: 0; transition: transform 0.2s var(--ease); }
@@ -1093,16 +1386,18 @@ onBeforeUnmount(() => {
 .md-focus.layout-strip { display: flex; flex-direction: column; gap: 20px; }
 .focus-main { min-width: 0; }
 
+.layout-strip .theater-card {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
 .theater-card {
   position: relative;
   overflow: hidden;
-  border-radius: var(--r-xxl);
-  background:
-    radial-gradient(ellipse 65% 70% at 8% 0%, color-mix(in srgb, var(--home-c, var(--acc)) 16%, transparent), transparent 68%),
-    radial-gradient(ellipse 65% 70% at 92% 0%, color-mix(in srgb, var(--away-c, var(--ink)) 14%, transparent), transparent 68%),
-    var(--surface);
-  border: 1px solid color-mix(in srgb, var(--home-c, var(--acc)) 26%, var(--line));
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.35);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .pitch-wm {
   position: absolute;
@@ -1138,7 +1433,7 @@ onBeforeUnmount(() => {
 .hero-clock-bar { display: flex; align-items: center; gap: 10px; max-width: 440px; width: 100%; margin: 0 auto; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); }
 
 /* Lower Deck */
-.theater-deck { position: relative; z-index: 1; background: color-mix(in srgb, var(--amb) 38%, transparent); border-top: 1px solid var(--line); }
+.theater-deck { position: relative; z-index: 1; background: transparent; border-top: 1px solid var(--line); }
 .deck-tabs { display: flex; gap: 24px; padding: 0 clamp(22px, 3vw, 34px); border-bottom: 1px solid var(--line); }
 .deck-tabs button { position: relative; border: 0; background: transparent; padding: 15px 0; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer; transition: color 0.2s var(--ease); }
 .deck-tabs button:hover { color: var(--ink-2); }
@@ -1327,6 +1622,12 @@ onBeforeUnmount(() => {
 .rn-match { font-size: 12.5px; font-weight: 600; color: var(--ink); }
 
 /* Upcoming */
+.md-live-stage { display: flex; flex-direction: column; gap: 32px; }
+.up-section { display: flex; flex-direction: column; gap: 14px; }
+.up-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.up-sec-title { margin: 0; font-family: var(--font-serif); font-size: clamp(26px, 3vw, 34px); font-weight: 400; line-height: 1.1; padding-bottom: 0.06em; color: var(--ink); }
+.up-sec-title em { font-style: italic; color: var(--acc); }
+.up-sec-count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.1em; }
 .md-upcoming { display: flex; flex-direction: column; gap: 18px; }
 .next-hero {
   position: relative;
@@ -1340,14 +1641,143 @@ onBeforeUnmount(() => {
   gap: 24px;
 }
 .next-vs { font-family: var(--font-serif); font-style: italic; font-size: clamp(28px, 4vw, 42px); color: var(--acc); }
-.up-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.up-card { padding: 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; animation: mdRise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i) * 45ms); }
+.next-hero.tourney {
+  background: radial-gradient(ellipse 75% 95% at 50% -20%, rgba(230, 184, 92, 0.16), transparent 68%), var(--surface);
+  border-color: rgba(230, 184, 92, 0.28);
+}
+.hero-tourney-body { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; position: relative; z-index: 1; }
+.hero-t-badge { width: 68px; height: 68px; border-radius: 18px; display: grid; place-items: center; background: rgba(230, 184, 92, 0.12); border: 1px solid rgba(230, 184, 92, 0.34); flex-shrink: 0; overflow: hidden; }
+.hero-t-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.hero-t-text h2 { margin: 0; font-family: var(--font-serif); font-size: clamp(30px, 4vw, 46px); font-weight: 400; line-height: 1.08; padding-bottom: 0.08em; color: var(--ink); }
+.hero-t-text p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.hero-t-when { margin-left: auto; text-align: right; display: flex; flex-direction: column; gap: 4px; }
+.hero-t-cd { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: #e6b85c; }
+.hero-t-when small { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+
+.league-pill { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.league-pill .tile-league { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l-badge-img { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
+.l-badge {
+  min-width: 20px; height: 18px; padding: 0 4px; border-radius: 5px;
+  display: inline-grid; place-items: center;
+  font-family: var(--font-mono); font-size: 8.5px; font-weight: 700;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 32%, transparent);
+  color: var(--acc);
+}
+.l-badge.gold {
+  background: rgba(230, 184, 92, 0.14);
+  border-color: rgba(230, 184, 92, 0.36);
+  color: #e6b85c;
+}
+.l-badge.lg { width: 100%; height: 100%; border-radius: 0; font-size: 12px; border: 0; background: transparent; padding: 0; }
+.l-badge.xl { width: 68px; height: 68px; border-radius: 18px; font-size: 17px; border: 0; background: transparent; }
+.tk-chip.tourney { border-color: rgba(230, 184, 92, 0.34); background: rgba(230, 184, 92, 0.08); }
+.tk-chip.tourney .tk-status { background: rgba(230, 184, 92, 0.2); color: #e6b85c; }
+.tk-fb.gold { background: rgba(230, 184, 92, 0.16); color: #e6b85c; }
+.type-tag {
+  font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 999px;
+  background: rgba(230, 184, 92, 0.14); color: #e6b85c;
+  border: 1px solid rgba(230, 184, 92, 0.28);
+  flex-shrink: 0;
+}
+
+.up-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
+.up-card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(ellipse 75% 110% at 0% 50%, color-mix(in srgb, var(--hc, var(--acc)) 20%, transparent), transparent 64%),
+    radial-gradient(ellipse 75% 110% at 100% 50%, color-mix(in srgb, var(--ac, var(--acc)) 20%, transparent), transparent 64%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--hc, var(--acc)) 20%, var(--line));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: mdRise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.up-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--hc, var(--acc)) 50%, var(--line));
+  box-shadow: 0 14px 36px -18px color-mix(in srgb, var(--hc, var(--acc)) 40%, transparent);
+}
+.up-split-wm { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0.16; }
+.up-split-wm .wm-l { position: absolute; width: 120px; height: 120px; object-fit: contain; left: -18px; top: 50%; transform: translateY(-50%); filter: blur(1px) saturate(1.25); }
+.up-split-wm .wm-r { position: absolute; width: 120px; height: 120px; object-fit: contain; right: -18px; top: 50%; transform: translateY(-50%); filter: blur(1px) saturate(1.25); }
+.up-t-wm { position: absolute; width: 140px; height: 140px; object-fit: contain; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.1; pointer-events: none; }
+.up-card > :not(.up-split-wm):not(.up-t-wm) { position: relative; z-index: 1; }
+.clickable { cursor: pointer; }
+.linkable { cursor: pointer; transition: color 0.2s ease; }
+.linkable:hover .tile-league, .linkable:hover .poster-team { color: var(--acc); }
+.up-card.tourney {
+  background: radial-gradient(ellipse 90% 90% at 100% 0%, rgba(230, 184, 92, 0.11), transparent 65%), var(--surface);
+  border-color: rgba(230, 184, 92, 0.22);
+}
+.up-card.tourney:hover { border-color: rgba(230, 184, 92, 0.45); }
 .up-cd { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--acc); flex-shrink: 0; }
-.up-match { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.up-crest { width: 24px; height: 24px; object-fit: contain; flex-shrink: 0; }
-.up-match strong { flex: 1; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.up-match em { font-style: normal; font-weight: 400; color: var(--ink-3); }
-.up-when { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); }
+.up-cd.gold { color: #e6b85c; }
+
+.poster-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  text-align: center;
+  padding: 6px 0;
+  flex: 1;
+}
+.poster-side { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.poster-crest-well {
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.poster-crest { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); }
+.poster-crest-well .crest-fb { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: var(--hc, var(--ink)); letter-spacing: 0.04em; }
+.poster-side:last-child .poster-crest-well .crest-fb { color: var(--ac, var(--ink)); }
+.poster-team { font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--ink); word-break: break-word; }
+.poster-vs { font-family: var(--font-serif); font-style: italic; font-size: 22px; color: var(--acc); padding-top: 7px; }
+
+.poster-tourney {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 4px 0;
+  flex: 1;
+  justify-content: center;
+}
+.poster-t-badge {
+  width: 48px; height: 48px;
+  display: grid; place-items: center;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+.poster-t-badge .poster-crest { padding: 0; }
+.poster-t-badge .l-badge.lg { font-size: 15px; letter-spacing: 0.08em; }
+.poster-t-title { font-family: var(--font-serif); font-size: 21px; font-weight: 400; line-height: 1.15; padding-bottom: 0.06em; color: var(--ink); }
+.poster-t-sub { font-size: 12px; color: var(--ink-3); }
+
+.up-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.up-when { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
 
 /* Transitions */
 .md-stage-enter-active, .md-stage-leave-active { transition: opacity 0.28s var(--ease), transform 0.32s var(--ease); }
