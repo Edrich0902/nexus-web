@@ -526,14 +526,18 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <!-- Inset broadcast clock track -->
+            <div class="tile-clock-bar" aria-hidden="true">
+              <span>KO</span>
+              <div class="clock-track inset">
+                <i :style="{ width: `${matchProgressPct(ev)}%` }" />
+              </div>
+              <span>{{ ev.sport_slug === 'rugby' ? "80'" : "90'" }}</span>
+            </div>
+
             <div class="tile-foot">
               <span class="tile-venue">{{ ev.venue || ev.sport_slug }}</span>
               <span class="tile-cta">Open live view →</span>
-            </div>
-
-            <!-- Seamless match-clock progress bar along bottom edge -->
-            <div class="match-progress" aria-hidden="true">
-              <i :style="{ width: `${matchProgressPct(ev)}%` }" />
             </div>
           </button>
         </section>
@@ -1196,7 +1200,7 @@ onBeforeUnmount(() => {
 .md-tile {
   position: relative;
   overflow: hidden;
-  padding: 22px 22px 26px;
+  padding: 22px 22px 18px;
   border-radius: var(--r-xl);
   background:
     radial-gradient(ellipse 95% 110% at 50% -18%, color-mix(in srgb, var(--acc) 17%, transparent), transparent 72%),
@@ -1246,6 +1250,12 @@ onBeforeUnmount(() => {
 .team-name { font-size: 13.5px; font-weight: 600; color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-score { font-family: var(--font-mono); font-size: 28px; font-weight: 800; color: var(--acc); white-space: nowrap; transition: transform 0.3s ease; }
 .tile-score.flash, .hero-score.flash { animation: scorePop 0.9s ease; }
+
+.tile-clock-bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-3); }
+.clock-track.inset { position: relative; flex: 1; height: 4px; border-radius: 999px; background: var(--tint-2); overflow: visible; }
+.clock-track.inset::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line-strong); }
+.clock-track.inset i { position: relative; display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc)); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent); transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.clock-track.inset i::after { content: ''; position: absolute; right: -3px; top: 50%; transform: translateY(-50%); width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
 
 .tile-foot { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
 .tile-venue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1540,7 +1550,7 @@ onBeforeUnmount(() => {
   border-color: rgba(230, 184, 92, 0.36);
   color: #e6b85c;
 }
-.l-badge.lg { width: 42px; height: 42px; border-radius: 12px; font-size: 12px; }
+.l-badge.lg { width: 100%; height: 100%; border-radius: 0; font-size: 12px; border: 0; background: transparent; padding: 0; }
 .l-badge.xl { width: 68px; height: 68px; border-radius: 18px; font-size: 17px; border: 0; background: transparent; }
 .tk-chip.tourney { border-color: rgba(230, 184, 92, 0.34); background: rgba(230, 184, 92, 0.08); }
 .tk-chip.tourney .tk-status { background: rgba(230, 184, 92, 0.2); color: #e6b85c; }
@@ -1613,8 +1623,8 @@ onBeforeUnmount(() => {
   background: rgba(230, 184, 92, 0.12);
   border: 1px solid rgba(230, 184, 92, 0.3);
   overflow: hidden;
-  padding: 4px;
 }
+.poster-t-badge .poster-crest { padding: 5px; }
 .poster-t-title { font-family: var(--font-serif); font-size: 21px; font-weight: 400; line-height: 1.15; padding-bottom: 0.06em; color: var(--ink); }
 .poster-t-sub { font-size: 12px; color: var(--ink-3); }
 
