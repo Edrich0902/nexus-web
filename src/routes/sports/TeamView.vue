@@ -274,7 +274,7 @@ watch(
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  margin-top: -28px;
+  margin-top: -8px;
   border-bottom: 1px solid color-mix(in srgb, var(--t-acc) 22%, var(--line));
   background: var(--surface);
 }

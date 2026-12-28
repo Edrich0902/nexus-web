@@ -410,7 +410,7 @@ watch(
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  margin-top: -28px;
+  margin-top: -8px;
   padding: 20px clamp(24px, 4vw, 48px) 42px;
   border-bottom: 1px solid var(--line);
   background:

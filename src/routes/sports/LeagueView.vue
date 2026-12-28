@@ -172,7 +172,7 @@ watch(
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  margin-top: -28px;
+  margin-top: -8px;
   border-bottom: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
   background: radial-gradient(ellipse 70% 95% at 10% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 68%), var(--surface);
   overflow: hidden;
