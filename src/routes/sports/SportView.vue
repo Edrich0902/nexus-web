@@ -260,25 +260,20 @@ const fields = computed<CollectionField[]>(() => {
 
     <div class="blocks">
       <RouterLink to="/sports/matchday" class="md-cta" :class="{ live: hasLive }">
-        <svg class="md-cta-wm" viewBox="0 0 420 140" fill="none" aria-hidden="true">
-          <line x1="210" y1="0" x2="210" y2="140" stroke="currentColor" stroke-width="1" />
-          <circle cx="210" cy="70" r="46" stroke="currentColor" stroke-width="1" />
-        </svg>
-        <div class="md-cta-copy">
-          <span class="md-cta-eyebrow">
-            <span class="md-cta-eq" aria-hidden="true"><i /><i /><i /></span>
-            {{ hasLive ? 'Live right now' : 'Broadcast center' }}
-          </span>
-          <strong>Matchday <em>live</em></strong>
-          <small>
-            {{
-              live.length
-                ? `${live.length} ${live.length === 1 ? 'match' : 'matches'} in play · live scores, stats & lineups`
-                : 'Live scores, realtime stats, lineups & upcoming fixtures across every sport'
-            }}
-          </small>
+        <div class="md-cta-left">
+          <span class="md-cta-dot" :class="{ pulse: hasLive }" aria-hidden="true" />
+          <div class="md-cta-copy">
+            <strong>Matchday</strong>
+            <small>
+              {{
+                live.length
+                  ? `${live.length} ${live.length === 1 ? 'match' : 'matches'} live right now · scores, stats & lineups`
+                  : 'Live scores, realtime stats, lineups & upcoming fixtures'
+              }}
+            </small>
+          </div>
         </div>
-        <span class="md-cta-btn">Enter Matchday →</span>
+        <span class="md-cta-link">Open Matchday →</span>
       </RouterLink>
 
       <div class="filters">
@@ -393,63 +388,43 @@ const fields = computed<CollectionField[]>(() => {
 }
 
 .md-cta {
-  position: relative;
-  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  padding: 22px 26px;
-  border-radius: var(--r-xl);
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--acc) 32%, var(--line));
-  background:
-    radial-gradient(ellipse 65% 130% at 8% 50%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 65%),
-    radial-gradient(ellipse 50% 110% at 92% 0%, color-mix(in srgb, var(--acc) 14%, transparent), transparent 68%),
-    var(--surface);
-  transition: transform 0.22s var(--ease), border-color 0.22s ease, box-shadow 0.22s ease;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 .md-cta:hover {
-  transform: translateY(-2px);
-  border-color: var(--acc);
-  box-shadow: 0 18px 44px -18px color-mix(in srgb, var(--acc) 45%, transparent);
+  border-color: var(--line-strong);
 }
-.md-cta-wm {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: var(--acc);
-  opacity: 0.08;
-  pointer-events: none;
+.md-cta-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.md-cta-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  flex-shrink: 0;
 }
-.md-cta-copy { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.md-cta-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acc); }
-.md-cta-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
-.md-cta-eq i { display: block; width: 2.5px; border-radius: 2px; background: var(--acc); animation: ctaEq 0.9s ease-in-out infinite alternate; }
-.md-cta-eq i:nth-child(1) { height: 55%; animation-delay: 0s; }
-.md-cta-eq i:nth-child(2) { height: 100%; animation-delay: 0.2s; }
-.md-cta-eq i:nth-child(3) { height: 40%; animation-delay: 0.35s; }
-.md-cta-copy strong { font-family: var(--font-serif); font-size: clamp(28px, 3.2vw, 36px); font-weight: 400; line-height: 1.05; padding-bottom: 0.04em; }
-.md-cta-copy em { font-style: italic; color: var(--acc); }
-.md-cta-copy small { font-size: 13px; color: var(--ink-2); }
-.md-cta-btn {
-  position: relative;
-  z-index: 1;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: var(--acc);
-  color: var(--amb);
+.md-cta.live .md-cta-dot { background: var(--acc); }
+.md-cta-dot.pulse { animation: ctaPulse 1.8s ease-in-out infinite; }
+.md-cta-copy { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.md-cta-copy strong { font-family: var(--font-serif); font-size: 24px; font-weight: 400; line-height: 1.1; color: var(--ink); }
+.md-cta-copy small { font-size: 13px; color: var(--ink-3); }
+.md-cta-link {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
+  color: var(--ink-2);
   white-space: nowrap;
   flex-shrink: 0;
-  transition: transform 0.2s var(--ease);
+  transition: color 0.2s ease;
 }
-.md-cta:hover .md-cta-btn { transform: translateX(3px); }
-@keyframes ctaEq { from { height: 25%; } to { height: 100%; } }
+.md-cta:hover .md-cta-link { color: var(--acc); }
+@keyframes ctaPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
 .plate :deep(.badge img) {
   object-fit: contain;
