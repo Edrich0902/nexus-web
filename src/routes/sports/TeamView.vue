@@ -443,14 +443,13 @@ watch(
 .hub-blob.b2 { width: 460px; height: 460px; background: var(--t-acc); top: 40px; right: -80px; opacity: 0.2; }
 .hub-aurora-art {
   position: absolute;
-  inset: 2% 6% 34%;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center top;
-  filter: blur(20px) saturate(1.25);
+  inset: 0 0 24%;
+  background-size: cover;
+  background-position: center center;
+  filter: blur(22px) saturate(1.25);
   opacity: 0.34;
-  mask-image: radial-gradient(ellipse 80% 80% at 50% 35%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 35%, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.7) 58%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.7) 58%, transparent 100%);
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
