@@ -166,14 +166,16 @@ watch(
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin 0.8s linear infinite; }
 
 .poster-hero {
-  margin-inline: calc(var(--pad-x, 24px) * -1);
-  margin-top: calc(var(--pad-t, 16px) * -1);
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-top: -28px;
   border-bottom: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
   background: radial-gradient(ellipse 70% 95% at 10% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 68%), var(--surface);
   overflow: hidden;
 }
-.hero-top-nav { padding: 18px clamp(24px, 4vw, 48px) 0; }
-.hero-inner { display: flex; align-items: center; gap: 22px; padding: clamp(28px, 4vw, 42px) clamp(24px, 4vw, 40px) 22px; flex-wrap: wrap; }
+.hero-top-nav { max-width: 1240px; margin: 0 auto; padding: 20px clamp(24px, 4vw, 48px) 0; }
+.hero-inner { display: flex; align-items: center; gap: 22px; max-width: 1240px; margin: 0 auto; padding: clamp(24px, 4vw, 40px) clamp(24px, 4vw, 48px) 22px; flex-wrap: wrap; }
 .crest-stage { width: 88px; height: 88px; border-radius: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--amb) 45%, transparent); border: 1px solid var(--line-strong); padding: 14px; flex-shrink: 0; }
 .crest-img { width: 100%; height: 100%; object-fit: contain; }
 .crest-fb { font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--acc); }

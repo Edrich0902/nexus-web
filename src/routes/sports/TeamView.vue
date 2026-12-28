@@ -268,12 +268,14 @@ watch(
 .poster-hero {
   position: relative;
   overflow: hidden;
-  margin-inline: calc(var(--pad-x, 24px) * -1);
-  margin-top: calc(var(--pad-t, 16px) * -1);
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-top: -28px;
   border-bottom: 1px solid color-mix(in srgb, var(--t-acc) 22%, var(--line));
   background: var(--surface);
 }
-.hero-top-nav { position: relative; z-index: 2; padding: 18px clamp(24px, 4vw, 48px) 0; }
+.hero-top-nav { position: relative; z-index: 2; max-width: 1240px; margin: 0 auto; padding: 20px clamp(24px, 4vw, 48px) 0; }
 .hero-banner-bg {
   position: absolute;
   inset: 0;
@@ -298,7 +300,9 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: clamp(28px, 4vw, 44px) clamp(24px, 4vw, 40px) 28px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 40px) clamp(24px, 4vw, 48px) 32px;
   flex-wrap: wrap;
 }
 .hero-left { display: flex; align-items: center; gap: 22px; min-width: 0; flex: 1; }
@@ -341,7 +345,7 @@ watch(
   grid-template-columns: auto minmax(160px, 1fr) auto auto auto;
   align-items: center;
   gap: 20px;
-  padding: 16px clamp(24px, 4vw, 40px);
+  padding: 16px max(clamp(24px, 4vw, 48px), calc(50vw - 620px + clamp(24px, 4vw, 48px)));
   background: color-mix(in srgb, var(--amb) 52%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--t-acc) 18%, var(--line));
   text-decoration: none;

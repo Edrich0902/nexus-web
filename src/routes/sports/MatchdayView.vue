@@ -1308,6 +1308,11 @@ onBeforeUnmount(() => {
 .md-focus.layout-strip { display: flex; flex-direction: column; gap: 20px; }
 .focus-main { min-width: 0; }
 
+.layout-strip .theater-card {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+}
 .theater-card {
   position: relative;
   overflow: hidden;

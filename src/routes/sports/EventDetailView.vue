@@ -404,9 +404,11 @@ watch(
 .bleed-hero {
   position: relative;
   overflow: hidden;
-  margin-inline: calc(var(--pad-x, 24px) * -1);
-  margin-top: calc(var(--pad-t, 16px) * -1);
-  padding: 20px clamp(24px, 4vw, 48px) 38px;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-top: -28px;
+  padding: 20px clamp(24px, 4vw, 48px) 42px;
   border-bottom: 1px solid var(--line);
   background:
     radial-gradient(ellipse 58% 95% at 8% 10%, color-mix(in srgb, var(--home-c) 26%, transparent), transparent 68%),
@@ -419,7 +421,7 @@ watch(
     linear-gradient(180deg, color-mix(in srgb, var(--surface) 90%, transparent), var(--amb));
 }
 .pitch-wm { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); opacity: 0.05; pointer-events: none; }
-.hero-top-bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.hero-top-bar { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .back-link { font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
 .back-link:hover { color: var(--acc); }
 .league-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--amb) 55%, transparent); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--ink); text-decoration: none; }
