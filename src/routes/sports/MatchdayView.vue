@@ -644,7 +644,13 @@ onBeforeUnmount(() => {
                   <!-- Scoreboard Top -->
                   <div class="theater-top">
                     <div class="tile-top">
-                      <span class="tile-league">{{ focusedEvent.league_name || focusedEvent.sport_slug }}</span>
+                      <span
+                        class="tile-league"
+                        :class="{ linkable: Boolean(focusedEvent.sports_league_id) }"
+                        @click="openLeague(focusedEvent.sports_league_id, $event)"
+                      >
+                        {{ focusedEvent.league_name || focusedEvent.sport_slug }}
+                      </span>
                       <span class="clock-badge">
                         <span class="eq-bars sm" aria-hidden="true"><i /><i /><i /></span>
                         {{ focusedEvent.live_clock || 'LIVE' }}
@@ -652,7 +658,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="hero-match">
-                      <div class="hero-side">
+                      <div class="hero-side linkable" @click="openTeam(focusedEvent.home_team, $event)">
                         <div class="hero-crest-well">
                           <img v-if="focusedEvent.home_badge_url" :src="focusedEvent.home_badge_url" alt="" class="hero-crest" />
                           <span v-else class="crest-fb lg">{{ abbr(focusedEvent.home_team) }}</span>
@@ -667,7 +673,7 @@ onBeforeUnmount(() => {
                         <span class="hero-venue">{{ stats?.venue || focusedEvent.venue || focusedEvent.sport_slug }}</span>
                       </div>
 
-                      <div class="hero-side right">
+                      <div class="hero-side right linkable" @click="openTeam(focusedEvent.away_team, $event)">
                         <div class="hero-crest-well">
                           <img v-if="focusedEvent.away_badge_url" :src="focusedEvent.away_badge_url" alt="" class="hero-crest" />
                           <span v-else class="crest-fb lg">{{ abbr(focusedEvent.away_team) }}</span>
@@ -787,16 +793,16 @@ onBeforeUnmount(() => {
                         <div v-else-if="activeTab === 'lineups'" key="s-lineups" class="lineups-grid">
                           <template v-if="stats?.lineups?.home.length || stats?.lineups?.away.length">
                             <div class="lu-col home">
-                              <div class="lu-head">{{ focusedEvent.home_team }}</div>
-                              <div v-for="(p, i) in stats.lineups.home" :key="`h-${p.name}-${i}`" class="lu-row">
+                              <div class="lu-head linkable" @click="openTeam(focusedEvent.home_team, $event)">{{ focusedEvent.home_team }}</div>
+                              <div v-for="(p, i) in stats.lineups.home" :key="`h-${p.name}-${i}`" class="lu-row linkable" @click="openTeam(p.name, $event)">
                                 <span class="lu-num">{{ p.jersey || '—' }}</span>
                                 <span class="lu-name">{{ p.name }}</span>
                                 <span v-if="p.position" class="lu-pos">{{ p.position }}</span>
                               </div>
                             </div>
                             <div class="lu-col away">
-                              <div class="lu-head">{{ focusedEvent.away_team }}</div>
-                              <div v-for="(p, i) in stats.lineups.away" :key="`a-${p.name}-${i}`" class="lu-row">
+                              <div class="lu-head linkable" @click="openTeam(focusedEvent.away_team, $event)">{{ focusedEvent.away_team }}</div>
+                              <div v-for="(p, i) in stats.lineups.away" :key="`a-${p.name}-${i}`" class="lu-row linkable" @click="openTeam(p.name, $event)">
                                 <span class="lu-num">{{ p.jersey || '—' }}</span>
                                 <span class="lu-name">{{ p.name }}</span>
                                 <span v-if="p.position" class="lu-pos">{{ p.position }}</span>
@@ -1305,7 +1311,8 @@ onBeforeUnmount(() => {
 .theater-card {
   position: relative;
   overflow: hidden;
-  border-radius: var(--r-xxl);
+  border-radius: 0;
+  border-inline: 0;
   background:
     radial-gradient(ellipse 65% 70% at 8% 0%, color-mix(in srgb, var(--home-c, var(--acc)) 16%, transparent), transparent 68%),
     radial-gradient(ellipse 65% 70% at 92% 0%, color-mix(in srgb, var(--away-c, var(--ink)) 14%, transparent), transparent 68%),

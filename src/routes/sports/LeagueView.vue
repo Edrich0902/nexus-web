@@ -50,15 +50,16 @@ watch(
 
 <template>
   <div class="league-page">
-    <RouterLink :to="league ? `/sports/${league.sport_slug}` : '/sports/matchday'" class="back-link">
-      ← {{ league?.sport_slug || 'Sports' }}
-    </RouterLink>
-
     <div v-if="loading" class="state-box"><span class="loader-ring" /><span>Loading league hub…</span></div>
     <div v-else-if="error || !league" class="state-box"><strong>{{ error || 'League not found' }}</strong></div>
 
     <template v-else>
       <section class="poster-hero">
+        <div class="hero-top-nav">
+          <RouterLink :to="league ? `/sports/${league.sport_slug}` : '/sports/matchday'" class="back-link">
+            ← {{ league?.sport_slug || 'Sports' }}
+          </RouterLink>
+        </div>
         <div class="hero-inner">
           <div class="crest-stage">
             <img v-if="league.badge_url" :src="league.badge_url" alt="" class="crest-img" />
@@ -123,11 +124,13 @@ watch(
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
               <img v-if="e.home_badge_url" :src="e.home_badge_url" alt="" class="ml-crest" />
+              <span v-else class="ml-fb">{{ abbr(e.home_team || e.name) }}</span>
               <strong>{{ e.home_team || e.name }}</strong>
               <template v-if="e.away_team">
                 <em class="ml-vs">vs</em>
                 <strong>{{ e.away_team }}</strong>
                 <img v-if="e.away_badge_url" :src="e.away_badge_url" alt="" class="ml-crest" />
+                <span v-else class="ml-fb">{{ abbr(e.away_team) }}</span>
               </template>
             </div>
             <span class="ml-arrow">→</span>
@@ -163,11 +166,13 @@ watch(
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin 0.8s linear infinite; }
 
 .poster-hero {
-  border-radius: var(--r-xxl);
-  border: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
+  margin-inline: calc(var(--pad-x, 24px) * -1);
+  margin-top: calc(var(--pad-t, 16px) * -1);
+  border-bottom: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
   background: radial-gradient(ellipse 70% 95% at 10% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 68%), var(--surface);
   overflow: hidden;
 }
+.hero-top-nav { padding: 18px clamp(24px, 4vw, 48px) 0; }
 .hero-inner { display: flex; align-items: center; gap: 22px; padding: clamp(28px, 4vw, 42px) clamp(24px, 4vw, 40px) 22px; flex-wrap: wrap; }
 .crest-stage { width: 88px; height: 88px; border-radius: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--amb) 45%, transparent); border: 1px solid var(--line-strong); padding: 14px; flex-shrink: 0; }
 .crest-img { width: 100%; height: 100%; object-fit: contain; }
@@ -197,8 +202,9 @@ watch(
 .live-chip { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--acc); }
 
 .ledger-list { display: flex; flex-direction: column; }
-.match-line { display: grid; grid-template-columns: 150px minmax(0, 1fr) 24px; align-items: center; gap: 16px; padding: 16px 8px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; transition: background 0.18s ease, padding-left 0.18s ease; }
-.match-line:hover { background: var(--tint); padding-left: 14px; }
+.match-line { display: grid; grid-template-columns: 150px minmax(0, 1fr) 24px; align-items: center; gap: 16px; padding: 16px 8px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; transition: background 0.15s ease; }
+.match-line:hover { background: var(--tint); }
+.ml-fb { width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; background: var(--tint-2); border: 1px solid var(--line); font-family: var(--font-mono); font-size: 8px; font-weight: 800; color: var(--ink-2); flex-shrink: 0; }
 .ml-when { font-size: 12px; color: var(--ink-3); }
 .ml-teams { display: flex; align-items: center; gap: 10px; font-size: 14.5px; flex-wrap: wrap; }
 .ml-crest { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }

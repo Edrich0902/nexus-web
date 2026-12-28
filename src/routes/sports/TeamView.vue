@@ -95,12 +95,6 @@ watch(
 
 <template>
   <div class="team-page" :style="{ '--t-acc': teamAccent }">
-    <div class="page-nav">
-      <RouterLink :to="profile?.league_id ? `/sports/leagues/${profile.league_id}` : '/sports/matchday'" class="back-link">
-        ← {{ profile?.league_name || 'Sports' }}
-      </RouterLink>
-    </div>
-
     <div v-if="loading" class="state-box"><span class="loader-ring" /><span>Loading profile…</span></div>
     <div v-else-if="error || !profile" class="state-box"><strong>{{ error || 'Not found' }}</strong></div>
 
@@ -114,6 +108,12 @@ watch(
           aria-hidden="true"
         />
         <div class="hero-glow" aria-hidden="true" />
+
+        <div class="hero-top-nav">
+          <RouterLink :to="profile?.league_id ? `/sports/leagues/${profile.league_id}` : '/sports/matchday'" class="back-link">
+            ← {{ profile?.league_name || 'Sports' }}
+          </RouterLink>
+        </div>
 
         <div class="hero-inner">
           <div class="hero-left">
@@ -186,11 +186,13 @@ watch(
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
               <img v-if="e.home_badge_url" :src="e.home_badge_url" alt="" class="ml-crest" />
+              <span v-else class="ml-fb">{{ abbr(e.home_team || e.name) }}</span>
               <strong>{{ e.home_team || e.name }}</strong>
               <template v-if="e.away_team">
                 <em class="ml-vs">vs</em>
                 <strong>{{ e.away_team }}</strong>
                 <img v-if="e.away_badge_url" :src="e.away_badge_url" alt="" class="ml-crest" />
+                <span v-else class="ml-fb">{{ abbr(e.away_team) }}</span>
               </template>
             </div>
             <span class="ml-comp">{{ e.league_name || e.sport_slug }}</span>
@@ -219,7 +221,12 @@ watch(
         </div>
 
         <div v-else-if="tab === 'roster'" class="roster-ledger">
-          <div v-for="(p, i) in detail?.roster" :key="i" class="roster-row">
+          <RouterLink
+            v-for="(p, i) in detail?.roster"
+            :key="i"
+            :to="`/sports/teams/${encodeURIComponent(String(p.id || p.name))}`"
+            class="roster-row"
+          >
             <span class="rr-num mono">{{ p.jersey || '—' }}</span>
             <div class="rr-photo">
               <img v-if="p.thumb_url" :src="p.thumb_url" alt="" />
@@ -230,7 +237,7 @@ watch(
               <small v-if="p.nationality">{{ p.nationality }}</small>
             </div>
             <span v-if="p.position" class="pos-tag">{{ p.position }}</span>
-          </div>
+          </RouterLink>
         </div>
 
         <div v-else class="about-editorial">
@@ -261,10 +268,12 @@ watch(
 .poster-hero {
   position: relative;
   overflow: hidden;
-  border-radius: var(--r-xxl);
-  border: 1px solid color-mix(in srgb, var(--t-acc) 26%, var(--line));
+  margin-inline: calc(var(--pad-x, 24px) * -1);
+  margin-top: calc(var(--pad-t, 16px) * -1);
+  border-bottom: 1px solid color-mix(in srgb, var(--t-acc) 22%, var(--line));
   background: var(--surface);
 }
+.hero-top-nav { position: relative; z-index: 2; padding: 18px clamp(24px, 4vw, 48px) 0; }
 .hero-banner-bg {
   position: absolute;
   inset: 0;
@@ -380,9 +389,10 @@ watch(
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: inherit;
-  transition: background 0.18s ease, padding-left 0.18s ease;
+  transition: background 0.16s ease;
 }
-.match-line:hover { background: var(--tint); padding-left: 14px; }
+.match-line:hover { background: var(--tint); }
+.ml-fb { width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; background: var(--tint-2); border: 1px solid var(--line); font-family: var(--font-mono); font-size: 8px; font-weight: 800; color: var(--ink-2); flex-shrink: 0; }
 .ml-when { font-size: 12px; color: var(--ink-3); }
 .ml-teams { display: flex; align-items: center; gap: 10px; font-size: 14.5px; min-width: 0; flex-wrap: wrap; }
 .ml-crest { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
@@ -402,9 +412,11 @@ watch(
   gap: 12px;
   padding: 12px 6px;
   border-bottom: 1px solid var(--line);
-  transition: background 0.16s ease, padding-left 0.16s ease;
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.15s ease;
 }
-.roster-row:hover { background: var(--tint); padding-left: 12px; }
+.roster-row:hover { background: var(--tint); }
 .rr-num { font-size: 13px; font-weight: 800; color: var(--t-acc); text-align: center; }
 .rr-photo { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: var(--tint-2); display: grid; place-items: center; font-size: 10.5px; font-weight: 800; color: var(--ink-3); }
 .rr-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
