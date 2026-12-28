@@ -97,26 +97,32 @@ async function sampleColor(url: string | null | undefined, name: string | null |
   })
 }
 
+let loadReqId = 0
+
 async function load(id: number): Promise<void> {
+  const reqId = ++loadReqId
   loading.value = true
   error.value = null
   try {
     const data = await fetchEventDetail(id)
+    if (reqId !== loadReqId) return
     detail.value = data
     const [hc, ac] = await Promise.all([
       sampleColor(data.event.home_badge_url, data.event.home_team, '#4fc3b4'),
       sampleColor(data.event.away_badge_url, data.event.away_team, '#7fa6d9'),
     ])
+    if (reqId !== loadReqId) return
     homeColor.value = hc
     awayColor.value = ac
     if (data.mode === 'tournament' && data.leaderboard.length) tab.value = 'leaderboard'
     else if (data.live.stats.length) tab.value = 'stats'
     else tab.value = 'overview'
   } catch {
+    if (reqId !== loadReqId) return
     error.value = 'Could not load event details.'
     detail.value = null
   } finally {
-    loading.value = false
+    if (reqId === loadReqId) loading.value = false
   }
 }
 

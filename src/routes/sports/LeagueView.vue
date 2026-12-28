@@ -22,20 +22,25 @@ function fmtDate(iso: string | null): string {
   return new Date(iso).toLocaleString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
+let loadReqId = 0
+
 async function load(id: number): Promise<void> {
+  const reqId = ++loadReqId
   loading.value = true
   error.value = null
   try {
     const data = await fetchLeagueDetail(id)
+    if (reqId !== loadReqId) return
     detail.value = data
     if (data.standings.length) tab.value = 'standings'
     else if (data.upcoming.length) tab.value = 'upcoming'
     else tab.value = 'results'
   } catch {
+    if (reqId !== loadReqId) return
     error.value = 'Could not load league.'
     detail.value = null
   } finally {
-    loading.value = false
+    if (reqId === loadReqId) loading.value = false
   }
 }
 

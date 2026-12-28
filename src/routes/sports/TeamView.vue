@@ -65,23 +65,30 @@ async function sampleAccent(url: string | null | undefined, name: string): Promi
   })
 }
 
+let loadReqId = 0
+
 async function load(slug: string): Promise<void> {
+  const reqId = ++loadReqId
   loading.value = true
   error.value = null
   try {
     const data = await fetchTeamDetail(slug)
+    if (reqId !== loadReqId) return
     detail.value = data
-    teamAccent.value = await sampleAccent(data.profile.badge_url, data.profile.name)
+    const accent = await sampleAccent(data.profile.badge_url, data.profile.name)
+    if (reqId !== loadReqId) return
+    teamAccent.value = accent
     if (data.player_stats?.length) tab.value = 'stats'
     else if (data.upcoming.length) tab.value = 'fixtures'
     else if (data.results.length) tab.value = 'results'
     else if (data.roster.length) tab.value = 'roster'
     else tab.value = 'about'
   } catch {
+    if (reqId !== loadReqId) return
     error.value = 'Could not load profile.'
     detail.value = null
   } finally {
-    loading.value = false
+    if (reqId === loadReqId) loading.value = false
   }
 }
 
