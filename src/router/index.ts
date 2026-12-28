@@ -140,6 +140,12 @@ const routes: RouteRecordRaw[] = [
     redirect: '/sports/football',
   },
   {
+    path: '/sports/matchday',
+    name: 'sports-matchday',
+    component: () => import('@routes/sports/MatchdayView.vue'),
+    meta: handleMeta(true, true, 'Matchday'),
+  },
+  {
     path: '/sports/:sport(football|tennis|rugby|golf|darts|field-hockey)',
     name: 'sports-sport',
     component: () => import('@routes/sports/SportView.vue'),
