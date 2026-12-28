@@ -19,6 +19,7 @@ watch(
 
 const image = computed(() => {
   if (!props.src || failed.value) return null
+  if (!/thesportsdb\.com/i.test(props.src)) return props.src
   const base = props.src.replace(/\/(tiny|small|medium)\/?$/, '')
   return `${base}/${props.size > 48 ? 'small' : 'tiny'}`
 })
