@@ -269,11 +269,11 @@ watch(
           </div>
 
           <dl class="meta-strip">
-            <div><dt>Venue</dt><dd>{{ detail?.live.venue || ev.venue || 'TBC' }}</dd></div>
+            <div><dt>{{ ev.sport_slug === 'golf' ? 'Course' : 'Venue' }}</dt><dd>{{ detail?.live.venue || ev.venue || 'TBC' }}</dd></div>
             <div><dt>Country</dt><dd>{{ ev.country || '—' }}</dd></div>
-            <div><dt>Referee</dt><dd>{{ detail?.live.referee || 'Awaiting feed' }}</dd></div>
-            <div><dt>Attendance</dt><dd class="mono">{{ detail?.live.attendance ? detail.live.attendance.toLocaleString() : 'Awaiting feed' }}</dd></div>
-            <div><dt>Competition</dt><dd>{{ ev.league_name || ev.sport_slug }}</dd></div>
+            <div v-if="!isTourney && ev.sport_slug !== 'golf'"><dt>Referee</dt><dd>{{ detail?.live.referee || 'Awaiting feed' }}</dd></div>
+            <div v-if="detail?.live.attendance || (!isTourney && ev.sport_slug !== 'golf')"><dt>Attendance</dt><dd class="mono">{{ detail?.live.attendance ? detail.live.attendance.toLocaleString() : 'Awaiting feed' }}</dd></div>
+            <div><dt>{{ isTourney ? 'Tour' : 'Competition' }}</dt><dd>{{ ev.league_name || ev.sport_slug }}</dd></div>
           </dl>
 
           <div v-if="hasSets" class="sets-wrap">
