@@ -142,7 +142,14 @@ watch(
     </div>
 
     <template v-else>
-      <!-- Full-Bleed Dual-Color Poster Hero -->
+      <Teleport to="body">
+        <div class="hub-aurora" :style="{ '--home-c': homeColor, '--away-c': awayColor }" aria-hidden="true">
+          <div class="hub-blob left" :class="{ gold: isTourney }" />
+          <div class="hub-blob right" :class="{ gold: isTourney }" />
+        </div>
+      </Teleport>
+
+      <!-- Open Floating Dual-Color Poster Hero -->
       <section class="bleed-hero" :class="{ tourney: isTourney }">
         <svg v-if="!isTourney" class="pitch-wm" viewBox="0 0 800 320" fill="none" aria-hidden="true">
           <line x1="400" y1="0" x2="400" y2="320" stroke="currentColor" stroke-width="1" />
@@ -406,23 +413,12 @@ watch(
 .bleed-hero {
   animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   position: relative;
-  overflow: hidden;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-right: calc(50% - 50vw);
-  margin-top: calc((var(--shell-top) + 8px) * -1);
-  padding: calc(var(--shell-top) + 20px) clamp(24px, 4vw, 48px) 42px;
-  border-bottom: 1px solid var(--line);
-  background:
-    radial-gradient(ellipse 58% 95% at 8% 10%, color-mix(in srgb, var(--home-c) 26%, transparent), transparent 68%),
-    radial-gradient(ellipse 58% 95% at 92% 10%, color-mix(in srgb, var(--away-c) 24%, transparent), transparent 68%),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 90%, transparent), var(--amb));
+  z-index: 1;
+  padding: 8px 0 36px;
+  background: transparent;
+  border: 0;
 }
-.bleed-hero.tourney {
-  background:
-    radial-gradient(ellipse 70% 95% at 50% -10%, rgba(230, 184, 92, 0.24), transparent 68%),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 90%, transparent), var(--amb));
-}
+.bleed-hero.tourney { background: transparent; }
 .pitch-wm { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--ink); opacity: 0.05; pointer-events: none; }
 .hero-top-bar { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .back-link { font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
@@ -524,6 +520,12 @@ watch(
 .mono { font-family: var(--font-mono); }
 .strong { font-weight: 700; color: var(--ink); }
 .muted { color: var(--ink-3); }
+.open-tabs, .open-stage { position: relative; z-index: 1; }
+.hub-aurora { position: fixed; inset: -10% 0 -25%; pointer-events: none; z-index: 0; overflow: hidden; }
+.hub-blob { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.34; }
+.hub-blob.left { width: 520px; height: 520px; background: var(--home-c); top: -120px; left: -60px; }
+.hub-blob.right { width: 520px; height: 520px; background: var(--away-c); top: -120px; right: -60px; }
+.hub-blob.gold { background: #e6b85c; opacity: 0.24; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }

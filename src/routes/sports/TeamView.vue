@@ -99,16 +99,20 @@ watch(
     <div v-else-if="error || !profile" class="state-box"><strong>{{ error || 'Not found' }}</strong></div>
 
     <template v-else>
-      <!-- Atmospheric Full-Bleed Poster Hero -->
-      <section class="poster-hero">
-        <div
-          v-if="profile.banner_url"
-          class="hero-banner-bg"
-          :style="{ backgroundImage: `url(${profile.banner_url})` }"
-          aria-hidden="true"
-        />
-        <div class="hero-glow" aria-hidden="true" />
+      <Teleport to="body">
+        <div class="hub-aurora" :style="{ '--t-acc': teamAccent }" aria-hidden="true">
+          <div class="hub-blob b1" />
+          <div class="hub-blob b2" />
+          <div
+            v-if="profile.banner_url"
+            class="hub-aurora-art"
+            :style="{ backgroundImage: `url(${profile.banner_url})` }"
+          />
+        </div>
+      </Teleport>
 
+      <!-- Open Floating Poster Hero over Full-Page Aurora -->
+      <section class="poster-hero">
         <div class="hero-top-nav">
           <RouterLink :to="profile?.league_id ? `/sports/leagues/${profile.league_id}` : '/sports/matchday'" class="back-link">
             ← {{ profile?.league_name || 'Sports' }}
@@ -270,16 +274,11 @@ watch(
 .poster-hero {
   animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   position: relative;
-  overflow: hidden;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-right: calc(50% - 50vw);
-  margin-top: calc((var(--shell-top) + 8px) * -1);
-  padding-top: var(--shell-top);
-  border-bottom: 1px solid color-mix(in srgb, var(--t-acc) 22%, var(--line));
-  background: var(--surface);
+  z-index: 1;
+  background: transparent;
+  border: 0;
 }
-.hero-top-nav { position: relative; z-index: 2; max-width: 1240px; margin: 0 auto; padding: 20px clamp(24px, 4vw, 48px) 0; }
+.hero-top-nav { position: relative; z-index: 2; padding: 8px 0 0; }
 .hero-banner-bg {
   position: absolute;
   inset: 0;
@@ -304,9 +303,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: clamp(24px, 4vw, 40px) clamp(24px, 4vw, 48px) 32px;
+  padding: clamp(24px, 4vw, 44px) 0 28px;
   flex-wrap: wrap;
 }
 .hero-left { display: flex; align-items: center; gap: 22px; min-width: 0; flex: 1; }
@@ -349,9 +346,10 @@ watch(
   grid-template-columns: auto minmax(160px, 1fr) auto auto auto;
   align-items: center;
   gap: 20px;
-  padding: 16px max(clamp(24px, 4vw, 48px), calc(50vw - 620px + clamp(24px, 4vw, 48px)));
-  background: color-mix(in srgb, var(--amb) 52%, transparent);
-  border-top: 1px solid color-mix(in srgb, var(--t-acc) 18%, var(--line));
+  padding: 16px 0;
+  border-top: 1px solid color-mix(in srgb, var(--t-acc) 22%, var(--line));
+  border-bottom: 1px solid var(--line);
+  background: transparent;
   text-decoration: none;
   color: inherit;
   transition: background 0.2s ease;
@@ -438,6 +436,21 @@ watch(
 .site-cta { font-size: 13px; font-weight: 700; color: var(--t-acc); text-decoration: none; }
 
 .mono { font-family: var(--font-mono); }
+.open-tabs, .open-stage { position: relative; z-index: 1; }
+.hub-aurora { position: fixed; inset: -10% 0 -25%; pointer-events: none; z-index: 0; overflow: hidden; }
+.hub-blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.36; }
+.hub-blob.b1 { width: 520px; height: 520px; background: var(--t-acc); top: -120px; left: 6%; }
+.hub-blob.b2 { width: 460px; height: 460px; background: var(--t-acc); top: 40px; right: -80px; opacity: 0.2; }
+.hub-aurora-art {
+  position: absolute;
+  inset: -6% 0 18%;
+  background-size: cover;
+  background-position: center 25%;
+  filter: blur(28px) saturate(1.25);
+  opacity: 0.3;
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.6) 55%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.6) 55%, transparent 100%);
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }

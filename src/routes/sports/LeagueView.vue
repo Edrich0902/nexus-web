@@ -54,6 +54,13 @@ watch(
     <div v-else-if="error || !league" class="state-box"><strong>{{ error || 'League not found' }}</strong></div>
 
     <template v-else>
+      <Teleport to="body">
+        <div class="hub-aurora" aria-hidden="true">
+          <div class="hub-blob b1" />
+          <div class="hub-blob b2" />
+        </div>
+      </Teleport>
+
       <section class="poster-hero">
         <div class="hero-top-nav">
           <RouterLink :to="league ? `/sports/${league.sport_slug}` : '/sports/matchday'" class="back-link">
@@ -169,17 +176,13 @@ watch(
 
 .poster-hero {
   animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  width: 100vw;
-  margin-left: calc(50% - 50vw);
-  margin-right: calc(50% - 50vw);
-  margin-top: calc((var(--shell-top) + 8px) * -1);
-  padding-top: var(--shell-top);
-  border-bottom: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
-  background: radial-gradient(ellipse 70% 95% at 10% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 68%), var(--surface);
-  overflow: hidden;
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: 0;
 }
-.hero-top-nav { max-width: 1240px; margin: 0 auto; padding: 20px clamp(24px, 4vw, 48px) 0; }
-.hero-inner { display: flex; align-items: center; gap: 22px; max-width: 1240px; margin: 0 auto; padding: clamp(24px, 4vw, 40px) clamp(24px, 4vw, 48px) 22px; flex-wrap: wrap; }
+.hero-top-nav { padding: 8px 0 0; }
+.hero-inner { display: flex; align-items: center; gap: 22px; padding: clamp(24px, 4vw, 44px) 0 18px; flex-wrap: wrap; }
 .crest-stage { width: 88px; height: 88px; border-radius: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--amb) 45%, transparent); border: 1px solid var(--line-strong); padding: 14px; flex-shrink: 0; }
 .crest-img { width: 100%; height: 100%; object-fit: contain; }
 .crest-fb { font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--acc); }
@@ -222,6 +225,11 @@ watch(
 .mono { font-family: var(--font-mono); }
 .strong { font-weight: 700; color: var(--ink); }
 .muted { color: var(--ink-3); }
+.open-tabs, .open-stage { position: relative; z-index: 1; }
+.hub-aurora { position: fixed; inset: -10% 0 -25%; pointer-events: none; z-index: 0; overflow: hidden; }
+.hub-blob { position: absolute; border-radius: 50%; filter: blur(95px); opacity: 0.3; }
+.hub-blob.b1 { width: 520px; height: 520px; background: var(--acc); top: -140px; left: 4%; }
+.hub-blob.b2 { width: 420px; height: 420px; background: var(--acc); top: 40px; right: 4%; opacity: 0.16; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes hubFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .hub-tab-enter-active, .hub-tab-leave-active { transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
