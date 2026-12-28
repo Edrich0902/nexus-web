@@ -55,6 +55,7 @@ export const subDestinations: Destination[] = [
   { key: 'kitchen-discover', label: 'Discover recipes', icon: 'kitchen', to: '/kitchen/discover', section: 'kitchen' },
   { key: 'pairings', label: 'Food and drink pairings', icon: 'food-drink', to: '/food-drink/pairings', section: 'food-drink' },
   { key: 'sessions', label: 'Signed-in devices', icon: 'profile', to: '/profile/sessions', section: 'profile', keywords: ['sessions', 'security'] },
+  { key: 'sports-matchday', label: 'Matchday live', icon: 'sports', to: '/sports/matchday', section: 'sports', keywords: ['live', 'scores', 'matchday'] },
   { key: 'sport-football', label: 'Football', icon: 'sports', to: '/sports/football', section: 'sports' },
   { key: 'sport-rugby', label: 'Rugby', icon: 'sports', to: '/sports/rugby', section: 'sports' },
   { key: 'sport-tennis', label: 'Tennis', icon: 'sports', to: '/sports/tennis', section: 'sports' },

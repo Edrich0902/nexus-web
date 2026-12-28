@@ -83,13 +83,14 @@ const state = computed<ViewState>(() => {
   return o.leagues.length || o.upcoming.length || o.recent.length ? 'ready' : 'empty'
 })
 
-const nav = computed<PillNavItem[]>(() =>
-  (Object.keys(SPORT_LABELS) as SportsSlug[]).map((s) => ({
+const nav = computed<PillNavItem[]>(() => [
+  { key: 'matchday', label: 'Matchday', to: { name: 'sports-matchday' } },
+  ...(Object.keys(SPORT_LABELS) as SportsSlug[]).map((s) => ({
     key: s,
     label: SPORT_LABELS[s],
     to: { name: 'sports-sport', params: { sport: s } },
   })),
-)
+])
 
 function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string }): boolean {
   if (favoritesOnly.value) {
