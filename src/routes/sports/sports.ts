@@ -3,6 +3,7 @@ import type { SportsEventSummary, SportsStandingBlock } from '@/types/sports/spo
 /** TheSportsDB serves resized artwork at /tiny (50px), /small (250px) and /medium (500px). */
 export function sizedImage(url: string | null | undefined, size: 'tiny' | 'small' | 'medium'): string | null {
   if (!url) return null
+  if (!/thesportsdb\.com/i.test(url)) return url
   return `${url.replace(/\/(tiny|small|medium)\/?$/, '')}/${size}`
 }
 
