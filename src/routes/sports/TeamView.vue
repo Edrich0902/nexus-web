@@ -214,7 +214,14 @@ watch(
       <section class="open-stage">
         <Transition name="hub-tab" mode="out-in">
         <div v-if="tab === 'fixtures'" key="fixtures" class="ledger-list">
-          <RouterLink v-for="e in detail?.upcoming" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
+          <component
+            :is="e.id > 0 ? RouterLink : 'div'"
+            v-for="e in detail?.upcoming"
+            :key="`${e.id}-${e.starts_at}-${e.home_team}-${e.away_team}`"
+            :to="e.id > 0 ? `/sports/events/${e.id}` : undefined"
+            class="match-line"
+            :class="{ static: e.id <= 0 }"
+          >
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
               <img v-if="e.home_badge_url" :src="e.home_badge_url" alt="" class="ml-crest" />
@@ -228,13 +235,21 @@ watch(
               </template>
             </div>
             <span class="ml-comp">{{ e.league_name || e.sport_slug }}</span>
-            <span class="ml-arrow">→</span>
-          </RouterLink>
+            <span v-if="e.id > 0" class="ml-arrow">→</span>
+            <span v-else class="ml-arrow" />
+          </component>
           <div v-if="!detail?.upcoming.length" class="empty-line">No upcoming fixtures scheduled yet.</div>
         </div>
 
         <div v-else-if="tab === 'results'" key="results" class="ledger-list">
-          <RouterLink v-for="e in detail?.results" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
+          <component
+            :is="e.id > 0 ? RouterLink : 'div'"
+            v-for="e in detail?.results"
+            :key="`${e.id}-${e.starts_at}-${e.home_team}-${e.away_team}`"
+            :to="e.id > 0 ? `/sports/events/${e.id}` : undefined"
+            class="match-line"
+            :class="{ static: e.id <= 0 }"
+          >
             <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
             <div class="ml-teams">
               <img v-if="e.home_badge_url" :src="e.home_badge_url" alt="" class="ml-crest" />
@@ -247,8 +262,9 @@ watch(
               <img v-if="e.away_badge_url" :src="e.away_badge_url" alt="" class="ml-crest" />
             </div>
             <span class="ml-comp">{{ e.league_name || e.sport_slug }}</span>
-            <span class="ml-arrow">→</span>
-          </RouterLink>
+            <span v-if="e.id > 0" class="ml-arrow">→</span>
+            <span v-else class="ml-arrow" />
+          </component>
           <div v-if="!detail?.results.length" class="empty-line">No recent results recorded yet.</div>
         </div>
 
@@ -449,6 +465,7 @@ watch(
   transition: background 0.16s ease;
 }
 .match-line:hover { background: var(--tint); }
+.match-line.static:hover { background: transparent; }
 .ml-fb { width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; background: var(--tint-2); border: 1px solid var(--line); font-family: var(--font-mono); font-size: 8px; font-weight: 800; color: var(--ink-2); flex-shrink: 0; }
 .ml-when { font-size: 12px; color: var(--ink-3); }
 .ml-teams { display: flex; align-items: center; gap: 10px; font-size: 14.5px; min-width: 0; flex-wrap: wrap; }
@@ -492,7 +509,7 @@ watch(
 .pstat-head { font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--t-acc); margin-bottom: 10px; }
 .table-scroll { overflow-x: auto; }
 .pstat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.pstat-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3); padding: 8px 10px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+.pstat-table th { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-2); padding: 10px 12px 12px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 .pstat-table td { padding: 11px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); text-align: center; color: var(--ink-2); }
 .pstat-table .left { text-align: left; }
 .pstat-table .strong { color: var(--ink); font-weight: 700; }
