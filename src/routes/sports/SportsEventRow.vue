@@ -112,7 +112,7 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
   transition: background 0.16s ease;
 }
 .row:hover { background: var(--tint); }
-.linkable:hover { color: var(--acc); text-decoration: underline; text-underline-offset: 3px; }
+.linkable:hover { color: var(--acc); }
 
 .when {
   font-family: var(--font-mono);
