@@ -144,7 +144,10 @@ watch(
 
     <div v-else-if="error || !ev" class="state-box">
       <strong>{{ error || 'Event not found' }}</strong>
-      <RouterLink to="/sports/matchday" class="back-link">← Return to Matchday</RouterLink>
+      <div class="state-actions">
+        <button v-if="error" type="button" class="retry-btn" @click="load(Number(route.params.id))">Retry</button>
+        <RouterLink to="/sports/matchday" class="back-link">← Return to Matchday</RouterLink>
+      </div>
     </div>
 
     <template v-else>
@@ -419,6 +422,9 @@ watch(
 .event-page { display: flex; flex-direction: column; gap: 22px; padding-bottom: 64px; }
 .state-box { min-height: 40vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ink-3); }
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin 0.8s linear infinite; }
+.state-actions { display: flex; align-items: center; gap: 14px; }
+.retry-btn { border: 1px solid var(--line-strong); background: var(--tint); color: var(--ink); border-radius: 999px; padding: 7px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.retry-btn:hover { border-color: var(--acc); color: var(--acc); }
 
 /* Full-Bleed Dual-Color Poster Hero */
 .bleed-hero {

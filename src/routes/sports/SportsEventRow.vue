@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import { useSportsStore } from '@stores/sports/sports.store'
 import type { SportsEventSummary } from '@/types/sports/sports'
@@ -16,12 +16,6 @@ const sports = useSportsStore()
 
 function openEvent(): void {
   void router.push(`/sports/events/${props.event.id}`)
-}
-
-function openTeam(name: string | null | undefined, ev: Event): void {
-  if (!name?.trim()) return
-  ev.stopPropagation()
-  void router.push(`/sports/teams/${encodeURIComponent(name)}`)
 }
 
 const sport = computed(() => String(props.event.sport_slug))
@@ -59,7 +53,13 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
         >
           {{ sports.isFavorite('team', sport, event.home_team) ? '★' : '☆' }}
         </button>
-        <span class="team linkable" @click="openTeam(event.home_team, $event)">{{ teamLabel(event.home_team, sport) }}</span>
+        <RouterLink
+          v-if="event.home_team"
+          :to="`/sports/teams/${encodeURIComponent(event.home_team)}`"
+          class="team linkable"
+          @click.stop
+        >{{ teamLabel(event.home_team, sport) }}</RouterLink>
+        <span v-else class="team">{{ teamLabel(event.home_team, sport) }}</span>
         <NexusTeamBadge :src="event.home_badge_url" :label="event.home_team" :size="26" />
       </span>
       <span class="score num" :class="{ vs: !scored }">
@@ -68,7 +68,13 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
       </span>
       <span class="side away" :class="{ won: winner === 'away', lost: winner === 'home' }">
         <NexusTeamBadge :src="event.away_badge_url" :label="event.away_team" :size="26" />
-        <span class="team linkable" @click="openTeam(event.away_team, $event)">{{ teamLabel(event.away_team, sport) }}</span>
+        <RouterLink
+          v-if="event.away_team"
+          :to="`/sports/teams/${encodeURIComponent(event.away_team)}`"
+          class="team linkable"
+          @click.stop
+        >{{ teamLabel(event.away_team, sport) }}</RouterLink>
+        <span v-else class="team">{{ teamLabel(event.away_team, sport) }}</span>
         <button
           v-if="event.away_team"
           type="button"
@@ -112,6 +118,7 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
   transition: background 0.16s ease;
 }
 .row:hover { background: var(--tint); }
+.linkable { color: inherit; text-decoration: none; }
 .linkable:hover { color: var(--acc); }
 
 .when {

@@ -56,7 +56,10 @@ watch(
 <template>
   <div class="league-page">
     <div v-if="loading" class="state-box"><span class="loader-ring" /><span>Loading league hub…</span></div>
-    <div v-else-if="error || !league" class="state-box"><strong>{{ error || 'League not found' }}</strong></div>
+    <div v-else-if="error || !league" class="state-box">
+      <strong>{{ error || 'League not found' }}</strong>
+      <button v-if="error" type="button" class="retry-btn" @click="load(Number(route.params.id))">Retry</button>
+    </div>
 
     <template v-else>
       <Teleport to="body">
@@ -178,6 +181,8 @@ watch(
 .back-link:hover { color: var(--acc); }
 .state-box { min-height: 36vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ink-3); }
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin 0.8s linear infinite; }
+.retry-btn { border: 1px solid var(--line-strong); background: var(--tint); color: var(--ink); border-radius: 999px; padding: 7px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.retry-btn:hover { border-color: var(--acc); color: var(--acc); }
 
 .poster-hero {
   animation: hubFade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
