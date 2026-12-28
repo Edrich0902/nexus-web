@@ -1,8 +1,27 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import NxEmptyState from '@design/components/NxEmptyState.vue'
 import { fetchMatchdayEventStats, fetchMatchdayOverview } from '@services/sports/matchday.service'
 import type { MatchdayEvent, MatchdayEventStats } from '@/types/sports/matchday'
+
+const router = useRouter()
+
+function openEvent(id: number): void {
+  void router.push(`/sports/events/${id}`)
+}
+
+function openLeague(id: number | null | undefined, ev?: Event): void {
+  if (!id) return
+  ev?.stopPropagation()
+  void router.push(`/sports/leagues/${id}`)
+}
+
+function openTeam(name: string | null | undefined, ev?: Event): void {
+  if (!name?.trim()) return
+  ev?.stopPropagation()
+  void router.push(`/sports/teams/${encodeURIComponent(name)}`)
+}
 
 type FocusTab = 'stats' | 'timeline' | 'lineups' | 'table' | 'info'
 type FocusLayout = 'rail' | 'strip'
@@ -551,12 +570,16 @@ onBeforeUnmount(() => {
             <article
               v-for="(u, i) in upcoming"
               :key="u.id"
-              class="up-card"
+              class="up-card clickable"
               :class="{ tourney: !hasTeams(u) }"
               :style="{ '--i': i }"
+              role="link"
+              tabindex="0"
+              @click="openEvent(u.id)"
+              @keydown.enter="openEvent(u.id)"
             >
               <div class="tile-top">
-                <div class="league-pill">
+                <div class="league-pill" :class="{ linkable: Boolean(u.sports_league_id) }" @click="openLeague(u.sports_league_id, $event)">
                   <img v-if="u.league_badge_url" :src="u.league_badge_url" alt="" class="l-badge-img" />
                   <span v-else class="l-badge" :class="{ gold: !hasTeams(u) }">{{ leagueAbbr(u.league_name || u.sport_slug) }}</span>
                   <span class="tile-league">{{ u.league_name || u.sport_slug }}</span>
@@ -565,7 +588,7 @@ onBeforeUnmount(() => {
               </div>
 
               <div v-if="hasTeams(u)" class="poster-match">
-                <div class="poster-side">
+                <div class="poster-side linkable" @click="openTeam(u.home_team, $event)">
                   <div class="poster-crest-well">
                     <img v-if="u.home_badge_url" :src="u.home_badge_url" alt="" class="poster-crest" />
                     <span v-else class="crest-fb">{{ abbr(u.home_team) }}</span>
@@ -573,7 +596,7 @@ onBeforeUnmount(() => {
                   <span class="poster-team">{{ u.home_team }}</span>
                 </div>
                 <span class="poster-vs">vs</span>
-                <div class="poster-side">
+                <div class="poster-side linkable" @click="openTeam(u.away_team, $event)">
                   <div class="poster-crest-well">
                     <img v-if="u.away_badge_url" :src="u.away_badge_url" alt="" class="poster-crest" />
                     <span v-else class="crest-fb">{{ abbr(u.away_team) }}</span>
@@ -916,7 +939,15 @@ onBeforeUnmount(() => {
 
       <!-- NOTHING LIVE → FEATURED NEXT UP + SCHEDULE -->
       <section v-else key="upcoming" class="md-upcoming">
-        <article v-if="nextUp" class="next-hero" :class="{ tourney: !hasTeams(nextUp) }">
+        <article
+          v-if="nextUp"
+          class="next-hero clickable"
+          :class="{ tourney: !hasTeams(nextUp) }"
+          role="link"
+          tabindex="0"
+          @click="openEvent(nextUp.id)"
+          @keydown.enter="openEvent(nextUp.id)"
+        >
           <svg v-if="hasTeams(nextUp)" class="pitch-wm" viewBox="0 0 600 260" fill="none" aria-hidden="true">
             <line x1="300" y1="0" x2="300" y2="260" stroke="currentColor" stroke-width="1" />
             <circle cx="300" cy="130" r="68" stroke="currentColor" stroke-width="1" />
@@ -970,9 +1001,13 @@ onBeforeUnmount(() => {
           <article
             v-for="(u, i) in restUpcoming"
             :key="u.id"
-            class="up-card"
+            class="up-card clickable"
             :class="{ tourney: !hasTeams(u) }"
             :style="{ '--i': i }"
+            role="link"
+            tabindex="0"
+            @click="openEvent(u.id)"
+            @keydown.enter="openEvent(u.id)"
           >
             <div class="tile-top">
               <div class="league-pill">
@@ -1578,6 +1613,9 @@ onBeforeUnmount(() => {
   transition: transform 0.2s var(--ease), border-color 0.2s var(--ease), background 0.2s var(--ease);
 }
 .up-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--acc) 38%, var(--line)); background: var(--surface-2); }
+.clickable { cursor: pointer; }
+.linkable { cursor: pointer; transition: color 0.2s ease; }
+.linkable:hover .tile-league, .linkable:hover .poster-team { color: var(--acc); }
 .up-card.tourney {
   background: radial-gradient(ellipse 90% 90% at 100% 0%, rgba(230, 184, 92, 0.11), transparent 65%), var(--surface);
   border-color: rgba(230, 184, 92, 0.22);

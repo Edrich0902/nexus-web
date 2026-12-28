@@ -1,6 +1,7 @@
 export interface MatchdayEvent {
   id: number
   sportsdb_id: number
+  sports_league_id?: number | null
   sport_slug: string
   name: string
   league_name: string | null

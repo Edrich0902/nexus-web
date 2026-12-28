@@ -146,6 +146,24 @@ const routes: RouteRecordRaw[] = [
     meta: handleMeta(true, true, 'Matchday'),
   },
   {
+    path: '/sports/events/:id',
+    name: 'sports-event',
+    component: () => import('@routes/sports/EventDetailView.vue'),
+    meta: handleMeta(true, true, 'Event Center'),
+  },
+  {
+    path: '/sports/leagues/:id',
+    name: 'sports-league',
+    component: () => import('@routes/sports/LeagueView.vue'),
+    meta: handleMeta(true, true, 'League'),
+  },
+  {
+    path: '/sports/teams/:slug',
+    name: 'sports-team',
+    component: () => import('@routes/sports/TeamView.vue'),
+    meta: handleMeta(true, true, 'Team'),
+  },
+  {
     path: '/sports/:sport(football|tennis|rugby|golf|darts|field-hockey)',
     name: 'sports-sport',
     component: () => import('@routes/sports/SportView.vue'),
