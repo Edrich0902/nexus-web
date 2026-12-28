@@ -330,8 +330,10 @@ const fields = computed<CollectionField[]>(() => {
         <NxSectionHeader title="Competitions we follow" />
         <ul class="leagues">
           <li v-for="l in leagues" :key="l.id">
-            <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="22" />
-            <span>{{ l.name }}</span>
+            <RouterLink :to="`/sports/leagues/${l.id}`" class="league-link">
+              <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="22" />
+              <span>{{ l.name }}</span>
+            </RouterLink>
             <button
               type="button"
               class="league-star"
@@ -355,6 +357,18 @@ const fields = computed<CollectionField[]>(() => {
   display: grid;
   place-items: center;
   background: var(--surface-2);
+}
+
+.league-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.league-link:hover {
+  color: var(--acc);
 }
 
 .plate :deep(.badge img) {

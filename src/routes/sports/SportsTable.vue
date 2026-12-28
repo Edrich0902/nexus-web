@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import type { SportsStandingBlock } from '@/types/sports/sports'
 import { tableRows } from './sports'
@@ -17,7 +18,10 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
 <template>
   <section class="table">
     <header>
-      <h3>{{ block.league }}</h3>
+      <h3>
+        <RouterLink v-if="block.league_id" :to="`/sports/leagues/${block.league_id}`" class="tbl-link">{{ block.league }}</RouterLink>
+        <template v-else>{{ block.league }}</template>
+      </h3>
       <span class="season">{{ block.season }}</span>
     </header>
     <div class="grid" role="table" :aria-label="`${block.league ?? 'League'} table`">
@@ -29,11 +33,11 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
         <span role="columnheader" class="n">GD</span>
         <span role="columnheader" class="n">Pts</span>
       </div>
-      <div v-for="row in rows" :key="`${row.rank}-${row.team}`" class="r" role="row" :title="row.note || undefined">
+      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="{ top4: idx < 4, leader: idx === 0 }" role="row" :title="row.note || undefined">
         <span class="rank" role="cell">{{ row.rank }}</span>
         <span class="club" role="cell">
           <NexusTeamBadge :src="row.badge" :label="row.team" :size="22" />
-          <span class="name">{{ row.team }}</span>
+          <RouterLink :to="`/sports/teams/${encodeURIComponent(row.team)}`" class="name tbl-link">{{ row.team }}</RouterLink>
         </span>
         <span class="form-col form" role="cell">
           <i v-for="(f, i) in row.form" :key="i" :style="{ background: FORM[f] ?? 'var(--ink-4)' }" :title="f" />
@@ -74,10 +78,16 @@ h3 {
   grid-template-columns: 26px minmax(0, 1fr) 76px 32px 40px 40px;
   gap: 10px;
   align-items: center;
-  padding: 9px 0;
+  padding: 10px 6px;
   border-top: 1px solid var(--line);
   font-size: 14px;
+  transition: background 0.15s ease;
 }
+.r.body:hover { background: var(--tint); }
+.r.leader { background: color-mix(in srgb, var(--acc) 7%, transparent); }
+.r.top4 .rank { box-shadow: inset 3px 0 0 var(--acc); padding-left: 6px; color: var(--ink); font-weight: 700; }
+.tbl-link { color: inherit; text-decoration: none; }
+.tbl-link:hover { color: var(--acc); }
 
 .r.head {
   border-top: 0;

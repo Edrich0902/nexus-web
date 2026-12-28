@@ -49,138 +49,166 @@ watch(
 </script>
 
 <template>
-  <div class="hub-page">
-    <div class="hub-nav">
-      <RouterLink :to="league ? `/sports/${league.sport_slug}` : '/sports/matchday'" class="back-link">
-        ← {{ league?.sport_slug || 'Sports' }}
-      </RouterLink>
-    </div>
+  <div class="league-page">
+    <RouterLink :to="league ? `/sports/${league.sport_slug}` : '/sports/matchday'" class="back-link">
+      ← {{ league?.sport_slug || 'Sports' }}
+    </RouterLink>
 
-    <div v-if="loading" class="hub-state"><span class="loader-ring" /><span>Loading league hub…</span></div>
-    <div v-else-if="error || !league" class="hub-state"><strong>{{ error || 'League not found' }}</strong></div>
+    <div v-if="loading" class="state-box"><span class="loader-ring" /><span>Loading league hub…</span></div>
+    <div v-else-if="error || !league" class="state-box"><strong>{{ error || 'League not found' }}</strong></div>
 
     <template v-else>
-      <article class="hub-hero">
-        <div class="hero-top">
-          <div class="crest-well lg">
-            <img v-if="league.badge_url" :src="league.badge_url" alt="" class="crest" />
+      <section class="poster-hero">
+        <div class="hero-inner">
+          <div class="crest-stage">
+            <img v-if="league.badge_url" :src="league.badge_url" alt="" class="crest-img" />
             <span v-else class="crest-fb">{{ abbr(league.name) }}</span>
           </div>
           <div class="hero-copy">
-            <span class="kicker">{{ league.sport_slug }}{{ league.season ? ` · ${league.season}` : '' }}</span>
+            <span class="eyebrow">{{ league.sport_slug }}<template v-if="league.season"> · {{ league.season }}</template></span>
             <h1>{{ league.name }}</h1>
-            <p v-if="league.country" class="sub">{{ league.country }}</p>
+            <p v-if="league.country" class="meta-line">{{ league.country }}</p>
           </div>
         </div>
         <p v-if="league.description" class="desc">{{ league.description }}</p>
+      </section>
 
-        <div class="hub-tabs">
-          <button type="button" :class="{ active: tab === 'standings' }" @click="tab = 'standings'">Standings ({{ detail?.standings.length ?? 0 }})</button>
-          <button type="button" :class="{ active: tab === 'upcoming' }" @click="tab = 'upcoming'">Upcoming ({{ detail?.upcoming.length ?? 0 }})</button>
-          <button type="button" :class="{ active: tab === 'results' }" @click="tab = 'results'">Results ({{ detail?.results.length ?? 0 }})</button>
+      <nav class="open-tabs" aria-label="League sections">
+        <button type="button" :class="{ active: tab === 'standings' }" @click="tab = 'standings'">Standings</button>
+        <button type="button" :class="{ active: tab === 'upcoming' }" @click="tab = 'upcoming'">Upcoming</button>
+        <button type="button" :class="{ active: tab === 'results' }" @click="tab = 'results'">Results</button>
+      </nav>
+
+      <section class="open-stage">
+        <div v-if="tab === 'standings'" class="table-scroll">
+          <table v-if="detail?.standings.length" class="mini-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="left">Team</th>
+                <th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(r, idx) in detail.standings"
+                :key="r.team"
+                :class="{ top4: idx < 4, leader: idx === 0, live: r.is_live }"
+              >
+                <td class="mono muted rank-cell">{{ r.rank }}</td>
+                <td class="left">
+                  <RouterLink :to="`/sports/teams/${encodeURIComponent(r.team)}`" class="team-inline">
+                    <img v-if="r.badge_url" :src="r.badge_url" alt="" class="t-crest" />
+                    <span>{{ r.team }}</span>
+                  </RouterLink>
+                </td>
+                <td class="mono">{{ r.played }}</td>
+                <td class="mono">{{ r.won }}</td>
+                <td class="mono">{{ r.drawn }}</td>
+                <td class="mono">{{ r.lost }}</td>
+                <td class="mono">{{ r.gd > 0 ? `+${r.gd}` : r.gd }}</td>
+                <td class="mono strong">{{ r.points }}</td>
+                <td>
+                  <span v-if="r.is_live" class="live-chip">● {{ r.live_score || r.live_clock || 'LIVE' }}</span>
+                  <span v-else class="muted">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="empty-line">No standings synced for this league yet.</p>
         </div>
 
-        <div class="hub-body">
-          <div v-if="tab === 'standings'" class="table-scroll">
-            <table v-if="detail?.standings.length" class="mini-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th class="left">Team</th>
-                  <th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th><th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in detail.standings" :key="r.team">
-                  <td class="mono">{{ r.rank }}</td>
-                  <td class="left">
-                    <RouterLink :to="`/sports/teams/${encodeURIComponent(r.team)}`" class="team-inline">
-                      <img v-if="r.badge_url" :src="r.badge_url" alt="" class="t-crest" />
-                      <span>{{ r.team }}</span>
-                    </RouterLink>
-                  </td>
-                  <td class="mono">{{ r.played }}</td>
-                  <td class="mono">{{ r.won }}</td>
-                  <td class="mono">{{ r.drawn }}</td>
-                  <td class="mono">{{ r.lost }}</td>
-                  <td class="mono">{{ r.gd > 0 ? `+${r.gd}` : r.gd }}</td>
-                  <td class="mono strong">{{ r.points }}</td>
-                  <td>
-                    <span v-if="r.is_live" class="live-chip">● {{ r.live_score || r.live_clock || 'LIVE' }}</span>
-                    <span v-else class="muted">—</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            <p v-else class="muted">No standings synced for this league yet.</p>
-          </div>
-
-          <div v-else-if="tab === 'upcoming'" class="event-grid">
-            <RouterLink v-for="e in detail?.upcoming" :key="e.id" :to="`/sports/events/${e.id}`" class="ev-card">
-              <div class="ev-teams">
-                <strong>{{ e.home_team && e.away_team ? `${e.home_team} vs ${e.away_team}` : e.name }}</strong>
-              </div>
-              <span class="mono muted">{{ fmtDate(e.starts_at) }}</span>
-            </RouterLink>
-            <p v-if="!detail?.upcoming.length" class="muted">No upcoming fixtures scheduled.</p>
-          </div>
-
-          <div v-else class="event-grid">
-            <RouterLink v-for="e in detail?.results" :key="e.id" :to="`/sports/events/${e.id}`" class="ev-card">
-              <div class="ev-teams">
-                <strong>{{ e.home_team && e.away_team ? `${e.home_team} vs ${e.away_team}` : e.name }}</strong>
-                <span v-if="e.home_score != null && e.away_score != null" class="mono acc">{{ e.home_score }}–{{ e.away_score }}</span>
-              </div>
-              <span class="mono muted">{{ fmtDate(e.starts_at) }}</span>
-            </RouterLink>
-            <p v-if="!detail?.results.length" class="muted">No recent results available.</p>
-          </div>
+        <div v-else-if="tab === 'upcoming'" class="ledger-list">
+          <RouterLink v-for="e in detail?.upcoming" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
+            <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
+            <div class="ml-teams">
+              <img v-if="e.home_badge_url" :src="e.home_badge_url" alt="" class="ml-crest" />
+              <strong>{{ e.home_team || e.name }}</strong>
+              <template v-if="e.away_team">
+                <em class="ml-vs">vs</em>
+                <strong>{{ e.away_team }}</strong>
+                <img v-if="e.away_badge_url" :src="e.away_badge_url" alt="" class="ml-crest" />
+              </template>
+            </div>
+            <span class="ml-arrow">→</span>
+          </RouterLink>
+          <p v-if="!detail?.upcoming.length" class="empty-line">No upcoming fixtures scheduled.</p>
         </div>
-      </article>
+
+        <div v-else class="ledger-list">
+          <RouterLink v-for="e in detail?.results" :key="e.id" :to="`/sports/events/${e.id}`" class="match-line">
+            <span class="ml-when mono">{{ fmtDate(e.starts_at) }}</span>
+            <div class="ml-teams">
+              <img v-if="e.home_badge_url" :src="e.home_badge_url" alt="" class="ml-crest" />
+              <strong>{{ e.home_team || e.name }}</strong>
+              <span v-if="e.home_score != null && e.away_score != null" class="score-pill mono">{{ e.home_score }}–{{ e.away_score }}</span>
+              <em v-else class="ml-vs">vs</em>
+              <strong v-if="e.away_team">{{ e.away_team }}</strong>
+              <img v-if="e.away_badge_url" :src="e.away_badge_url" alt="" class="ml-crest" />
+            </div>
+            <span class="ml-arrow">→</span>
+          </RouterLink>
+          <p v-if="!detail?.results.length" class="empty-line">No recent results available.</p>
+        </div>
+      </section>
     </template>
   </div>
 </template>
 
 <style scoped>
-.hub-page { display: flex; flex-direction: column; gap: 18px; padding-bottom: 52px; }
-.back-link { font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; text-transform: capitalize; }
+.league-page { display: flex; flex-direction: column; gap: 22px; padding-bottom: 60px; }
+.back-link { font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; text-transform: capitalize; width: fit-content; }
 .back-link:hover { color: var(--acc); }
-.hub-state { min-height: 36vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ink-3); }
+.state-box { min-height: 36vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ink-3); }
 .loader-ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin 0.8s linear infinite; }
 
-.hub-hero { border-radius: var(--r-xxl); overflow: hidden; background: radial-gradient(ellipse 90% 70% at 20% -15%, color-mix(in srgb, var(--acc) 16%, transparent), transparent 68%), var(--surface); border: 1px solid var(--line); }
-.hero-top { display: flex; align-items: center; gap: 20px; padding: 28px 28px 16px; flex-wrap: wrap; }
-.crest-well { width: 68px; height: 68px; border-radius: 18px; display: grid; place-items: center; background: var(--tint-2); border: 1px solid var(--line); padding: 10px; flex-shrink: 0; }
-.crest { width: 100%; height: 100%; object-fit: contain; }
-.crest-fb { font-family: var(--font-mono); font-size: 15px; font-weight: 800; color: var(--acc); }
-.kicker { font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--acc); }
-.hero-copy h1 { margin: 4px 0 0; font-family: var(--font-serif); font-size: clamp(30px, 4vw, 46px); font-weight: 400; line-height: 1.08; padding-bottom: 0.06em; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
-.desc { margin: 0; padding: 0 28px 20px; font-size: 13px; line-height: 1.55; color: var(--ink-2); max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.poster-hero {
+  border-radius: var(--r-xxl);
+  border: 1px solid color-mix(in srgb, var(--acc) 22%, var(--line));
+  background: radial-gradient(ellipse 70% 95% at 10% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 68%), var(--surface);
+  overflow: hidden;
+}
+.hero-inner { display: flex; align-items: center; gap: 22px; padding: clamp(28px, 4vw, 42px) clamp(24px, 4vw, 40px) 22px; flex-wrap: wrap; }
+.crest-stage { width: 88px; height: 88px; border-radius: 24px; display: grid; place-items: center; background: color-mix(in srgb, var(--amb) 45%, transparent); border: 1px solid var(--line-strong); padding: 14px; flex-shrink: 0; }
+.crest-img { width: 100%; height: 100%; object-fit: contain; }
+.crest-fb { font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--acc); }
+.eyebrow { font-family: var(--font-mono); font-size: 10.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--acc); }
+.hero-copy h1 { margin: 4px 0 0; font-family: var(--font-serif); font-size: clamp(36px, 5vw, 56px); font-weight: 400; line-height: 1.02; padding-bottom: 0.08em; }
+.meta-line { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+.desc { margin: 0; padding: 0 clamp(24px, 4vw, 40px) 26px; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-.hub-tabs { display: flex; gap: 22px; padding: 0 28px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow-x: auto; }
-.hub-tabs button { position: relative; border: 0; background: transparent; padding: 14px 0; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap; }
-.hub-tabs button.active { color: var(--ink); }
-.hub-tabs button.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--acc); }
+.open-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--line); padding: 0 4px; overflow-x: auto; }
+.open-tabs button { position: relative; border: 0; background: transparent; padding: 12px 0 14px; font-size: 13.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; white-space: nowrap; }
+.open-tabs button.active { color: var(--ink); }
+.open-tabs button.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--acc); border-radius: 2px; }
 
-.hub-body { padding: 24px 28px; }
 .table-scroll { overflow-x: auto; }
-.mini-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.mini-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3); padding: 8px; border-bottom: 1px solid var(--line); text-align: center; }
-.mini-table td { padding: 10px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); text-align: center; color: var(--ink-2); }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.mini-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-3); padding: 8px 10px 12px; border-bottom: 1px solid var(--line); text-align: center; }
+.mini-table td { padding: 13px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); text-align: center; color: var(--ink-2); transition: background 0.16s ease; }
+.mini-table tbody tr:hover td { background: var(--tint); }
+.mini-table tbody tr.top4 td.rank-cell { box-shadow: inset 3px 0 0 var(--acc); color: var(--ink); font-weight: 700; }
+.mini-table tbody tr.leader td { background: color-mix(in srgb, var(--acc) 7%, transparent); }
+.mini-table tbody tr.live td { background: color-mix(in srgb, var(--acc) 10%, transparent); }
 .mini-table .left { text-align: left; }
-.team-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.team-inline { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .team-inline:hover { color: var(--acc); }
-.t-crest { width: 20px; height: 20px; object-fit: contain; }
+.t-crest { width: 22px; height: 22px; object-fit: contain; }
 .live-chip { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--acc); }
 
-.event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.ev-card { padding: 16px; border-radius: var(--r-lg); background: var(--tint); border: 1px solid var(--line); text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.2s ease, transform 0.2s ease; }
-.ev-card:hover { border-color: var(--acc); transform: translateY(-2px); }
-.ev-teams { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.ledger-list { display: flex; flex-direction: column; }
+.match-line { display: grid; grid-template-columns: 150px minmax(0, 1fr) 24px; align-items: center; gap: 16px; padding: 16px 8px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; transition: background 0.18s ease, padding-left 0.18s ease; }
+.match-line:hover { background: var(--tint); padding-left: 14px; }
+.ml-when { font-size: 12px; color: var(--ink-3); }
+.ml-teams { display: flex; align-items: center; gap: 10px; font-size: 14.5px; flex-wrap: wrap; }
+.ml-crest { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
+.ml-vs { font-family: var(--font-serif); font-style: italic; color: var(--ink-3); }
+.score-pill { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--acc); font-size: 13px; font-weight: 800; }
+.ml-arrow { color: var(--ink-3); text-align: right; }
+.match-line:hover .ml-arrow { color: var(--acc); }
+.empty-line { padding: 32px 0; font-size: 13.5px; color: var(--ink-3); }
 .mono { font-family: var(--font-mono); }
 .strong { font-weight: 700; color: var(--ink); }
-.acc { color: var(--acc); }
-.muted { color: var(--ink-3); font-size: 11.5px; }
+.muted { color: var(--ink-3); }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>

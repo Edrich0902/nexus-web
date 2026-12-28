@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import { useSportsStore } from '@stores/sports/sports.store'
 import type { SportsEventSummary } from '@/types/sports/sports'
@@ -10,7 +11,18 @@ const props = defineProps<{
   event: SportsEventSummary
 }>()
 
+const router = useRouter()
 const sports = useSportsStore()
+
+function openEvent(): void {
+  void router.push(`/sports/events/${props.event.id}`)
+}
+
+function openTeam(name: string | null | undefined, ev: Event): void {
+  if (!name?.trim()) return
+  ev.stopPropagation()
+  void router.push(`/sports/teams/${encodeURIComponent(name)}`)
+}
 
 const sport = computed(() => String(props.event.sport_slug))
 const matchup = computed(() => hasMatchup(props.event))
@@ -25,7 +37,7 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
 </script>
 
 <template>
-  <article class="row" :class="{ major: event.is_major, live: event.is_live }">
+  <article class="row" :class="{ major: event.is_major, live: event.is_live }" role="link" tabindex="0" @click="openEvent" @keydown.enter="openEvent">
     <span class="when">
       <template v-if="event.is_live">
         <span class="live-pill"><i class="live-dot" />LIVE</span>
@@ -47,7 +59,7 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
         >
           {{ sports.isFavorite('team', sport, event.home_team) ? '★' : '☆' }}
         </button>
-        <span class="team">{{ teamLabel(event.home_team, sport) }}</span>
+        <span class="team linkable" @click="openTeam(event.home_team, $event)">{{ teamLabel(event.home_team, sport) }}</span>
         <NexusTeamBadge :src="event.home_badge_url" :label="event.home_team" :size="26" />
       </span>
       <span class="score num" :class="{ vs: !scored }">
@@ -56,7 +68,7 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
       </span>
       <span class="side away" :class="{ won: winner === 'away', lost: winner === 'home' }">
         <NexusTeamBadge :src="event.away_badge_url" :label="event.away_team" :size="26" />
-        <span class="team">{{ teamLabel(event.away_team, sport) }}</span>
+        <span class="team linkable" @click="openTeam(event.away_team, $event)">{{ teamLabel(event.away_team, sport) }}</span>
         <button
           v-if="event.away_team"
           type="button"
@@ -94,9 +106,13 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
   grid-template-columns: 150px minmax(0, 1fr) 180px;
   gap: 8px 20px;
   align-items: center;
-  padding: 12px 0;
+  padding: 12px 6px;
   border-top: 1px solid var(--line);
+  cursor: pointer;
+  transition: background 0.16s ease;
 }
+.row:hover { background: var(--tint); }
+.linkable:hover { color: var(--acc); text-decoration: underline; text-underline-offset: 3px; }
 
 .when {
   font-family: var(--font-mono);
