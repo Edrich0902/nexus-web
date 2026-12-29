@@ -72,7 +72,8 @@ async function load(slug: string): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    const data = await fetchTeamDetail(slug)
+    const sport = typeof route.query.sport === 'string' ? route.query.sport : undefined
+    const data = await fetchTeamDetail(slug, sport)
     if (reqId !== loadReqId) return
     detail.value = data
     const accent = await sampleAccent(data.profile.badge_url, data.profile.name)

@@ -16,8 +16,11 @@ export async function fetchLeagueDetail(id: number): Promise<LeagueDetailPayload
   return data.data
 }
 
-export async function fetchTeamDetail(slug: string): Promise<TeamDetailPayload> {
-  const { data } = await http.get<{ data: TeamDetailPayload }>(`/api/v1/sports/teams/${encodeURIComponent(slug)}`)
+export async function fetchTeamDetail(slug: string, sport?: string): Promise<TeamDetailPayload> {
+  const { data } = await http.get<{ data: TeamDetailPayload }>(
+    `/api/v1/sports/teams/${encodeURIComponent(slug)}`,
+    sport ? { params: { sport } } : undefined,
+  )
   return data.data
 }
 
