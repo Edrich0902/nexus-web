@@ -630,21 +630,7 @@ watch(
 
 @media (max-width: 720px) {
   .match-stage { grid-template-columns: 1fr; gap: 18px; }
-  .h2h-summary {
-  padding: 14px 0 18px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.h2h-sum-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12.5px; flex-wrap: wrap; }
-.h2h-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--tint); }
-.hb-home { background: var(--home-c, var(--acc)); height: 100%; }
-.hb-draw { background: var(--ink-3); opacity: 0.45; height: 100%; }
-.hb-away { background: var(--away-c, #94a3b8); height: 100%; }
-
-.h2h-row { grid-template-columns: 1fr auto; }
+  .h2h-row { grid-template-columns: 1fr auto; }
   .h2h-row > span:first-child { display: none; }
 }
 </style>
