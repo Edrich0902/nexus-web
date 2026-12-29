@@ -51,6 +51,16 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
 </template>
 
 <style scoped>
+.table {
+  display: block;
+  width: 100%;
+}
+
+.grid {
+  display: block;
+  width: 100%;
+}
+
 header {
   display: flex;
   align-items: baseline;
@@ -75,10 +85,10 @@ h3 {
 
 .r {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 76px 32px 40px 40px;
-  gap: 10px;
+  grid-template-columns: 32px minmax(0, 1fr) 110px 48px 56px 56px;
+  gap: 16px;
   align-items: center;
-  padding: 10px 6px;
+  padding: 12px 10px;
   border-top: 1px solid var(--line);
   font-size: 14px;
   transition: background 0.15s ease;
