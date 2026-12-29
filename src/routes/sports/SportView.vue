@@ -39,6 +39,9 @@ const globalQuery = ref('')
 const searchResults = ref<SportsSearchPayload | null>(null)
 const searchLoading = ref(false)
 const showFilters = ref(false)
+const showAllUpcoming = ref(false)
+const showAllRecent = ref(false)
+const selectedTableIdx = ref(0)
 const dateWindow = ref<'all' | 'today' | 'week' | 'month'>('all')
 const statusFilter = ref<'all' | 'upcoming' | 'results'>('all')
 const groupByLeague = ref(false)
@@ -85,6 +88,9 @@ watch(slug, async (s) => {
   dateWindow.value = 'all'
   statusFilter.value = 'all'
   showFilters.value = false
+  showAllUpcoming.value = false
+  showAllRecent.value = false
+  selectedTableIdx.value = 0
   if (s === 'following') {
     await sports.loadFavorites()
     await loadFollowingFeed()
@@ -236,6 +242,18 @@ const recentGroups = computed(() => groupEvents(recent.value))
 const majors = computed(() => (overview.value?.majors ?? []).filter(matchesFilters))
 const leagues = computed(() => overview.value?.leagues ?? [])
 const tables = computed(() => (overview.value?.standings ?? []).filter((b) => b.rows?.length))
+const visibleUpcoming = computed(() => (showAllUpcoming.value ? upcoming.value : upcoming.value.slice(0, 5)))
+const visibleRecent = computed(() => (showAllRecent.value ? recent.value : recent.value.slice(0, 5)))
+const activeTable = computed(() => {
+  if (!tables.value.length) return null
+  const idx = Math.min(selectedTableIdx.value, tables.value.length - 1)
+  return tables.value[idx] ?? null
+})
+const activeTablePreview = computed(() => {
+  const b = activeTable.value
+  if (!b) return null
+  return { ...b, rows: (b.rows ?? []).slice(0, 5) }
+})
 
 const hero = computed(() => {
   const next = upcoming.value[0]
@@ -625,8 +643,11 @@ const fields = computed<CollectionField[]>(() => {
           </div>
         </template>
         <div v-else class="rows">
-          <SportsEventRow v-for="e in upcoming" :key="e.id" :event="e" />
+          <SportsEventRow v-for="e in visibleUpcoming" :key="e.id" :event="e" />
         </div>
+        <button v-if="!groupByLeague && upcoming.length > 5" type="button" class="see-all-btn" @click="showAllUpcoming = !showAllUpcoming">
+          {{ showAllUpcoming ? 'Show less' : `Show all (${upcoming.length}) →` }}
+        </button>
       </section>
 
       <section v-if="statusFilter !== 'upcoming'">
@@ -640,9 +661,12 @@ const fields = computed<CollectionField[]>(() => {
           </div>
         </template>
         <div v-else-if="recent.length" class="rows">
-          <SportsEventRow v-for="e in recent" :key="e.id" :event="e" />
+          <SportsEventRow v-for="e in visibleRecent" :key="e.id" :event="e" />
         </div>
         <p v-else class="nx-muted">No results cached yet.</p>
+        <button v-if="!groupByLeague && recent.length > 5" type="button" class="see-all-btn" @click="showAllRecent = !showAllRecent">
+          {{ showAllRecent ? 'Show less' : `Show all (${recent.length}) →` }}
+        </button>
       </section>
 
       <section v-if="majors.length">
@@ -652,11 +676,28 @@ const fields = computed<CollectionField[]>(() => {
         </div>
       </section>
 
-      <section v-if="tables.length">
+      <section v-if="activeTable && activeTablePreview">
         <NxSectionHeader title="Tables" />
-        <div class="tables">
-          <SportsTable v-for="b in tables" :key="`${b.league_id}-${b.season}`" :block="b" />
+        <div v-if="tables.length > 1" class="table-tabs">
+          <button
+            v-for="(b, i) in tables"
+            :key="`${b.league_id}-${b.season}`"
+            type="button"
+            class="table-tab"
+            :class="{ on: i === Math.min(selectedTableIdx, tables.length - 1) }"
+            @click="selectedTableIdx = i"
+          >
+            {{ b.league || `League ${i + 1}` }}
+          </button>
         </div>
+        <SportsTable :block="activeTablePreview" />
+        <RouterLink
+          v-if="activeTable.league_id && (activeTable.rows?.length ?? 0) > 5"
+          :to="`/sports/leagues/${activeTable.league_id}`"
+          class="see-all-btn"
+        >
+          Full table ({{ activeTable.rows?.length }} teams) →
+        </RouterLink>
       </section>
 
       <section v-if="leagues.length">
@@ -837,6 +878,43 @@ const fields = computed<CollectionField[]>(() => {
   flex-direction: column;
   gap: 12px;
   transform-origin: top right;
+}
+.see-all-btn {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--acc);
+  text-decoration: none;
+  cursor: pointer;
+}
+.table-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+.table-tab {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.table-tab.on {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, transparent);
+  color: var(--acc);
 }
 .league-group + .league-group {
   margin-top: 14px;
