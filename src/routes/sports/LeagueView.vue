@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchLeagueDetail } from '@services/sports/hubs.service'
 import type { LeagueDetailPayload } from '@/types/sports/hubs'
+import { zoneClass } from './sports'
 
 const route = useRoute()
 const detail = ref<LeagueDetailPayload | null>(null)
@@ -15,24 +16,6 @@ const league = computed(() => detail.value?.league ?? null)
 function abbr(name: string | null | undefined): string {
   if (!name) return '—'
   return name.slice(0, 3).toUpperCase()
-}
-
-function zoneClass(rank: number, total: number, note?: string | null): string {
-  const n = (note ?? '').toLowerCase()
-  if (n.includes('relegation')) return 'z-rel'
-  if (n.includes('conference')) return 'z-conf'
-  if (n.includes('europa')) return 'z-el'
-  if (n.includes('champions') || n.includes('promotion') || n.includes('playoff')) return 'z-cl'
-
-  const league = (detail.value?.league.name ?? '').toLowerCase()
-  const isTopFlight = /premier league|la liga|bundesliga|serie a|ligue 1/.test(league)
-  if (isTopFlight) {
-    if (rank <= 4) return 'z-cl'
-    if (rank === 5) return 'z-el'
-    if (rank === 6) return 'z-conf'
-    if (total >= 16 && rank >= total - 2) return 'z-rel'
-  }
-  return ''
 }
 
 const standingTotal = computed(() => detail.value?.standings.length ?? 0)
@@ -130,7 +113,7 @@ watch(
               <tr
                 v-for="(r, idx) in detail.standings"
                 :key="r.team"
-                :class="[zoneClass(r.rank, standingTotal, (r as { description?: string }).description), { leader: idx === 0, live: r.is_live }]"
+                :class="[zoneClass(r.rank, standingTotal, (r as { description?: string }).description, detail?.league.name), { leader: idx === 0, live: r.is_live }]"
               >
                 <td class="mono muted rank-cell">{{ r.rank }}</td>
                 <td class="left">

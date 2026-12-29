@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchTeamDetail } from '@services/sports/hubs.service'
 import type { TeamDetailPayload } from '@/types/sports/hubs'
+import { safeHttpUrl } from './sports'
 
 const route = useRoute()
 const detail = ref<TeamDetailPayload | null>(null)
@@ -322,12 +323,13 @@ watch(
         </div>
 
         <div v-else-if="tab === 'news'" key="news" class="news-block" style="margin-top: 0">
-          <a
+          <component
+            :is="safeHttpUrl(n.url) ? 'a' : 'div'"
             v-for="(n, ni) in detail?.news"
             :key="ni"
-            :href="n.url || '#'"
-            target="_blank"
-            rel="noopener"
+            :href="safeHttpUrl(n.url) ?? undefined"
+            :target="safeHttpUrl(n.url) ? '_blank' : undefined"
+            :rel="safeHttpUrl(n.url) ? 'noopener noreferrer' : undefined"
             class="news-row"
           >
             <img v-if="n.image_url" :src="n.image_url" alt="" class="news-thumb" />
@@ -336,7 +338,7 @@ watch(
               <small v-if="n.description">{{ n.description }}</small>
             </div>
             <span class="news-src mono">{{ n.source }}</span>
-          </a>
+          </component>
         </div>
 
         <div v-else key="about" class="about-editorial">

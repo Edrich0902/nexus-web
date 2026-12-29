@@ -24,6 +24,7 @@ import {
   eventWhen,
   hasMatchup,
   hasScore,
+  safeHttpUrl,
   sizedImage,
   tableRows,
   teamLabel,
@@ -614,12 +615,13 @@ const fields = computed<CollectionField[]>(() => {
             <section v-if="followingNews.length">
               <NxSectionHeader title="Latest news" />
               <div class="f-news-list">
-                <a
+                <component
+                  :is="safeHttpUrl(n.url) ? 'a' : 'div'"
                   v-for="(n, ni) in followingNews"
                   :key="ni"
-                  :href="n.url || '#'"
-                  target="_blank"
-                  rel="noopener"
+                  :href="safeHttpUrl(n.url) ?? undefined"
+                  :target="safeHttpUrl(n.url) ? '_blank' : undefined"
+                  :rel="safeHttpUrl(n.url) ? 'noopener noreferrer' : undefined"
                   class="f-news-row"
                 >
                   <img v-if="n.image_url" :src="n.image_url" alt="" class="f-news-thumb" />
@@ -628,7 +630,7 @@ const fields = computed<CollectionField[]>(() => {
                     <small v-if="n.description">{{ n.description }}</small>
                   </div>
                   <span class="f-news-src">{{ n.source }}</span>
-                </a>
+                </component>
               </div>
             </section>
             <div v-if="!followingUpcoming.length && !followingRecent.length && !followingNews.length" class="sd-muted">

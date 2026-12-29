@@ -386,8 +386,8 @@ watch(focusedId, (id) => {
 const baseTitle = typeof document !== 'undefined' ? document.title : 'Matchday · Nexus'
 
 watch(
-  focusedEvent,
-  (ev) => {
+  [focusedEvent, () => live.value.length],
+  ([ev, liveCount]) => {
     if (typeof document === 'undefined') return
     if (ev && ev.home_team && ev.away_team) {
       const h = ev.home_team.slice(0, 3).toUpperCase()
@@ -395,8 +395,8 @@ watch(
       const score = ev.home_score != null && ev.away_score != null ? `${ev.home_score}–${ev.away_score}` : 'vs'
       const clock = ev.live_clock ? ` · ${ev.live_clock}` : ''
       document.title = `${h} ${score} ${a}${clock} · Nexus`
-    } else if (live.value.length > 0) {
-      document.title = `(${live.value.length} LIVE) Matchday · Nexus`
+    } else if (liveCount > 0) {
+      document.title = `(${liveCount} LIVE) Matchday · Nexus`
     } else {
       document.title = baseTitle
     }

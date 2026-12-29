@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import type { SportsStandingBlock } from '@/types/sports/sports'
-import { tableRows } from './sports'
+import { tableRows, zoneClass } from './sports'
 
 /** A league table as hairline rows with recent form. */
 const props = defineProps<{
@@ -11,26 +11,6 @@ const props = defineProps<{
 }>()
 
 const rows = computed(() => tableRows(props.block))
-
-function zoneClass(note: string | null | undefined, rank: number, total: number): string {
-  const n = (note ?? '').toLowerCase()
-  if (n.includes('relegation')) return 'z-rel'
-  if (n.includes('conference')) return 'z-conf'
-  if (n.includes('europa')) return 'z-el'
-  if (n.includes('champions')) return 'z-cl'
-  if (n.includes('promotion') || n.includes('playoff')) return 'z-cl'
-
-  // Standard fallback for European top-flight leagues (works on both 5-row preview and full table).
-  const league = (props.block.league ?? '').toLowerCase()
-  const isTopFlight = /premier league|la liga|bundesliga|serie a|ligue 1/.test(league)
-  if (isTopFlight) {
-    if (rank <= 4) return 'z-cl'
-    if (rank === 5) return 'z-el'
-    if (rank === 6) return 'z-conf'
-    if (total >= 16 && rank >= total - 2) return 'z-rel'
-  }
-  return ''
-}
 
 const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'var(--bad)' }
 </script>
@@ -53,7 +33,7 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
         <span role="columnheader" class="n">GD</span>
         <span role="columnheader" class="n">Pts</span>
       </div>
-      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="[zoneClass(row.note, Number(row.rank), rows.length), { leader: idx === 0 }]" role="row" :title="row.note || undefined">
+      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="[zoneClass(Number(row.rank), rows.length, row.note, block.league), { leader: idx === 0 }]" role="row" :title="row.note || undefined">
         <span class="rank" role="cell">{{ row.rank }}</span>
         <span class="club" role="cell">
           <NexusTeamBadge :src="row.badge" :label="row.team" :size="22" />
