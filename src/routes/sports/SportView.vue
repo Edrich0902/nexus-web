@@ -12,6 +12,8 @@ import NexusSportIcon from '@components/nexus-sport-icon/NexusSportIcon.vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
+import { searchSports } from '@services/sports/hubs.service'
+import type { SportsSearchPayload } from '@/types/sports/hubs'
 import { useSportsStore } from '@stores/sports/sports.store'
 import { SPORT_LABELS, type SportsSlug } from '@/types/sports/sports'
 import SportsEventRow from './SportsEventRow.vue'
@@ -32,14 +34,58 @@ const sports = useSportsStore()
 const slug = computed(() => String(route.params.sport ?? 'football') as SportsSlug)
 const label = computed(() => SPORT_LABELS[slug.value] ?? slug.value)
 
-const teamQuery = ref('')
+const globalQuery = ref('')
+const searchResults = ref<SportsSearchPayload | null>(null)
+const searchLoading = ref(false)
+const showFilters = ref(false)
+const showFollowing = ref(false)
+const dateWindow = ref<'all' | 'today' | 'week' | 'month'>('all')
+const statusFilter = ref<'all' | 'upcoming' | 'results'>('all')
+const groupByLeague = ref(false)
 const selectedLeague = ref<string>('')
 const favoritesOnly = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+let searchReqId = 0
+
+watch(globalQuery, (q) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  const clean = q.trim()
+  if (clean.length < 2) {
+    searchResults.value = null
+    searchLoading.value = false
+    return
+  }
+  searchLoading.value = true
+  searchTimer = setTimeout(async () => {
+    const reqId = ++searchReqId
+    try {
+      const res = await searchSports(clean)
+      if (reqId === searchReqId) searchResults.value = res
+    } catch {
+      if (reqId === searchReqId) searchResults.value = null
+    } finally {
+      if (reqId === searchReqId) searchLoading.value = false
+    }
+  }, 240)
+})
+
+const activeFilterCount = computed(() =>
+  (selectedLeague.value ? 1 : 0) +
+  (dateWindow.value !== 'all' ? 1 : 0) +
+  (statusFilter.value !== 'all' ? 1 : 0) +
+  (favoritesOnly.value ? 1 : 0) +
+  (groupByLeague.value ? 1 : 0),
+)
 
 watch(slug, (s) => {
-  teamQuery.value = ''
+  globalQuery.value = ''
+  searchResults.value = null
   selectedLeague.value = ''
   favoritesOnly.value = false
+  dateWindow.value = 'all'
+  statusFilter.value = 'all'
+  showFollowing.value = false
+  showFilters.value = false
   void sports.loadSport(s)
   void sports.loadFavorites()
 }, { immediate: true })
@@ -75,7 +121,10 @@ watch(
   { immediate: true },
 )
 
-onBeforeUnmount(stopLivePoll)
+onBeforeUnmount(() => {
+  stopLivePoll()
+  if (searchTimer) clearTimeout(searchTimer)
+})
 
 const state = computed<ViewState>(() => {
   if (!overview.value) return sports.overviewLoading ? 'loading' : 'error'
@@ -91,7 +140,7 @@ const nav = computed<PillNavItem[]>(() =>
   })),
 )
 
-function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string }): boolean {
+function matchesFilters(e: { league_name: string | null; home_team: string | null; away_team: string | null; name: string; starts_at?: string | null }): boolean {
   if (favoritesOnly.value) {
     const favLeague = sports.isFavorite('league', slug.value, e.league_name)
     const favHome = sports.isFavorite('team', slug.value, e.home_team)
@@ -99,14 +148,17 @@ function matchesFilters(e: { league_name: string | null; home_team: string | nul
     if (!favLeague && !favHome && !favAway) return false
   }
   if (selectedLeague.value && e.league_name !== selectedLeague.value) return false
-  const q = teamQuery.value.trim().toLowerCase()
-  if (!q) return true
-  return (
-    (e.home_team ?? '').toLowerCase().includes(q) ||
-    (e.away_team ?? '').toLowerCase().includes(q) ||
-    e.name.toLowerCase().includes(q)
-  )
+  if (dateWindow.value !== 'all' && e.starts_at) {
+    const days = Math.abs(Date.now() - new Date(e.starts_at).getTime()) / 86_400_000
+    if (dateWindow.value === 'today' && days > 1) return false
+    if (dateWindow.value === 'week' && days > 7) return false
+    if (dateWindow.value === 'month' && days > 30) return false
+  }
+  return true
 }
+
+const favTeams = computed(() => sports.favorites.filter((f) => f.kind === 'team'))
+const favLeagues = computed(() => sports.favorites.filter((f) => f.kind === 'league'))
 
 const allUpcoming = computed(() => overview.value?.upcoming ?? [])
 const allRecent = computed(() => overview.value?.recent ?? [])
@@ -276,35 +328,145 @@ const fields = computed<CollectionField[]>(() => {
         <span class="md-cta-btn">Open Matchday →</span>
       </RouterLink>
 
-      <div class="filters">
-        <input
-          v-model="teamQuery"
-          type="search"
-          class="filter-input"
-          placeholder="Search team…"
-          aria-label="Search team"
-        />
-        <select v-if="leagues.length" v-model="selectedLeague" class="filter-select" aria-label="Filter by competition">
-          <option value="">All competitions</option>
-          <option v-for="lg in leagues" :key="lg.id" :value="lg.name">{{ lg.name }}</option>
-        </select>
-        <button
-          type="button"
-          class="filter-fav"
-          :class="{ active: favoritesOnly }"
-          @click="favoritesOnly = !favoritesOnly"
-        >
-          {{ favoritesOnly ? '★ Favorites' : '☆ Favorites' }}
+      <div class="discovery-bar">
+        <div class="global-search">
+          <input
+            v-model="globalQuery"
+            type="search"
+            class="filter-input g-input"
+            placeholder="Search teams, leagues or matches…"
+            aria-label="Search sports"
+          />
+          <div v-if="globalQuery.trim().length >= 2" class="search-drop">
+            <div v-if="searchLoading" class="sd-muted">Searching…</div>
+            <template v-else-if="searchResults">
+              <div v-if="!searchResults.teams.length && !searchResults.leagues.length && !searchResults.events.length" class="sd-muted">
+                No matches for "{{ globalQuery.trim() }}".
+              </div>
+              <template v-if="searchResults.teams.length">
+                <div class="sd-label">Teams</div>
+                <RouterLink
+                  v-for="t in searchResults.teams.slice(0, 5)"
+                  :key="t.name"
+                  :to="`/sports/teams/${encodeURIComponent(t.name)}?sport=${encodeURIComponent(t.sport_slug)}`"
+                  class="sd-row"
+                  @click="globalQuery = ''"
+                >
+                  <NexusTeamBadge :src="t.badge_url" :label="t.name" :size="20" />
+                  <strong>{{ t.name }}</strong>
+                  <small>{{ t.league_name || t.sport_slug }}</small>
+                </RouterLink>
+              </template>
+              <template v-if="searchResults.leagues.length">
+                <div class="sd-label">Competitions</div>
+                <RouterLink
+                  v-for="l in searchResults.leagues.slice(0, 5)"
+                  :key="l.id"
+                  :to="`/sports/leagues/${l.id}`"
+                  class="sd-row"
+                  @click="globalQuery = ''"
+                >
+                  <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="20" />
+                  <strong>{{ l.name }}</strong>
+                  <small>{{ l.sport_slug }}</small>
+                </RouterLink>
+              </template>
+              <template v-if="searchResults.events.length">
+                <div class="sd-label">Matches</div>
+                <RouterLink
+                  v-for="e in searchResults.events.slice(0, 5)"
+                  :key="e.id"
+                  :to="`/sports/events/${e.id}`"
+                  class="sd-row"
+                  @click="globalQuery = ''"
+                >
+                  <NexusTeamBadge :src="e.home_badge_url || e.league_badge_url" :label="e.name" :size="20" />
+                  <strong>{{ e.home_team && e.away_team ? `${e.home_team} vs ${e.away_team}` : e.name }}</strong>
+                  <small>{{ e.event_date || e.league_name }}</small>
+                </RouterLink>
+              </template>
+            </template>
+          </div>
+        </div>
+
+        <button type="button" class="filter-fav" :class="{ active: showFollowing }" @click="showFollowing = !showFollowing">
+          ★ Following
         </button>
-        <button
-          v-if="teamQuery || selectedLeague || favoritesOnly"
-          type="button"
-          class="filter-clear"
-          @click="teamQuery = ''; selectedLeague = ''; favoritesOnly = false"
-        >
-          Clear
-        </button>
+
+        <div class="filter-pop-wrap">
+          <button type="button" class="filter-fav" :class="{ active: activeFilterCount > 0 || showFilters }" @click="showFilters = !showFilters">
+            Filters{{ activeFilterCount ? ` (${activeFilterCount})` : '' }}
+          </button>
+          <div v-if="showFilters" class="filter-pop">
+            <div class="fp-group">
+              <span class="sd-label">Date window</span>
+              <div class="fp-chips">
+                <button v-for="w in (['all', 'today', 'week', 'month'] as const)" :key="w" type="button" :class="{ on: dateWindow === w }" @click="dateWindow = w">
+                  {{ w === 'all' ? 'All' : w === 'today' ? 'Today' : w === 'week' ? '7 days' : '30 days' }}
+                </button>
+              </div>
+            </div>
+            <div class="fp-group">
+              <span class="sd-label">Show</span>
+              <div class="fp-chips">
+                <button v-for="s in (['all', 'upcoming', 'results'] as const)" :key="s" type="button" :class="{ on: statusFilter === s }" @click="statusFilter = s">
+                  {{ s === 'all' ? 'All' : s === 'upcoming' ? 'Upcoming' : 'Results' }}
+                </button>
+              </div>
+            </div>
+            <div v-if="leagues.length" class="fp-group">
+              <span class="sd-label">Competition</span>
+              <select v-model="selectedLeague" class="filter-select">
+                <option value="">All competitions</option>
+                <option v-for="lg in leagues" :key="lg.id" :value="lg.name">{{ lg.name }}</option>
+              </select>
+            </div>
+            <div class="fp-chips">
+              <button type="button" :class="{ on: favoritesOnly }" @click="favoritesOnly = !favoritesOnly">Favourites only</button>
+              <button type="button" :class="{ on: groupByLeague }" @click="groupByLeague = !groupByLeague">Group by competition</button>
+            </div>
+            <button
+              v-if="activeFilterCount > 0"
+              type="button"
+              class="filter-clear"
+              @click="selectedLeague = ''; favoritesOnly = false; dateWindow = 'all'; statusFilter = 'all'; groupByLeague = false"
+            >
+              Reset all
+            </button>
+          </div>
+        </div>
       </div>
+
+      <section v-if="showFollowing" class="following-panel">
+        <template v-if="favTeams.length">
+          <NxSectionHeader title="Followed teams" />
+          <ul class="leagues">
+            <li v-for="t in favTeams" :key="t.id">
+              <RouterLink :to="`/sports/teams/${encodeURIComponent(t.name)}?sport=${encodeURIComponent(t.sport_slug)}`" class="league-link">
+                <NexusTeamBadge :src="t.badge_url" :label="t.name" :size="18" />
+                <span>{{ t.name }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </template>
+        <template v-if="favLeagues.length">
+          <NxSectionHeader title="Followed competitions" />
+          <ul class="leagues">
+            <li v-for="l in favLeagues" :key="l.id">
+              <RouterLink :to="`/sports/${l.sport_slug}`" class="league-link">
+                <NexusTeamBadge :src="l.badge_url" :label="l.name" :size="18" />
+                <span>{{ l.name }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </template>
+        <NxEmptyState
+          v-if="!favTeams.length && !favLeagues.length"
+          title="Nothing followed yet"
+          body="Star teams or competitions across any sport to pin them here."
+          icon="sports"
+        />
+      </section>
 
       <section v-if="live.length">
         <NxSectionHeader title="Live now" />
@@ -448,6 +610,94 @@ const fields = computed<CollectionField[]>(() => {
   gap: 10px;
   align-items: center;
 }
+
+.discovery-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.global-search {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+}
+.g-input {
+  width: 100%;
+  max-width: none;
+}
+.search-drop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 25;
+  padding: 10px 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sd-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--acc);
+  margin: 6px 0 4px;
+}
+.sd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+}
+.sd-row:hover { color: var(--acc); }
+.sd-row small { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+.sd-muted { padding: 10px 4px; color: var(--ink-3); font-size: 12.5px; }
+
+.filter-pop-wrap { position: relative; }
+.filter-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 25;
+  width: 290px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fp-group { display: flex; flex-direction: column; gap: 6px; }
+.fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-chips button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fp-chips button.on {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, transparent);
+  color: var(--acc);
+}
+.following-panel { display: flex; flex-direction: column; gap: 18px; }
 
 .filter-input,
 .filter-select {
