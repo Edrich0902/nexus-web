@@ -12,6 +12,26 @@ const props = defineProps<{
 
 const rows = computed(() => tableRows(props.block))
 
+function zoneClass(note: string | null | undefined, rank: number, total: number): string {
+  const n = (note ?? '').toLowerCase()
+  if (n.includes('relegation')) return 'z-rel'
+  if (n.includes('conference')) return 'z-conf'
+  if (n.includes('europa')) return 'z-el'
+  if (n.includes('champions')) return 'z-cl'
+  if (n.includes('promotion') || n.includes('playoff')) return 'z-cl'
+
+  // Standard fallback for full 18–20 team European top-flight tables when upstream omits strDescription.
+  const league = (props.block.league ?? '').toLowerCase()
+  const isTopFlight = /premier league|la liga|bundesliga|serie a|ligue 1/.test(league)
+  if (isTopFlight && total >= 16) {
+    if (rank <= 4) return 'z-cl'
+    if (rank === 5) return 'z-el'
+    if (rank === 6) return 'z-conf'
+    if (rank >= total - 2) return 'z-rel'
+  }
+  return ''
+}
+
 const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'var(--bad)' }
 </script>
 
@@ -33,7 +53,7 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
         <span role="columnheader" class="n">GD</span>
         <span role="columnheader" class="n">Pts</span>
       </div>
-      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="{ top4: idx < 4, leader: idx === 0 }" role="row" :title="row.note || undefined">
+      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="[zoneClass(row.note, Number(row.rank), rows.length), { leader: idx === 0 }]" role="row" :title="row.note || undefined">
         <span class="rank" role="cell">{{ row.rank }}</span>
         <span class="club" role="cell">
           <NexusTeamBadge :src="row.badge" :label="row.team" :size="22" />
@@ -95,8 +115,11 @@ h3 {
 }
 .r.body:hover { background: var(--tint); }
 .r.leader { background: color-mix(in srgb, var(--acc) 7%, transparent); }
-.r.top4 { box-shadow: inset 3px 0 0 var(--acc); }
-.r.top4 .rank { color: var(--ink); font-weight: 700; }
+.r.z-cl { box-shadow: inset 3px 0 0 var(--acc); }
+.r.z-el { box-shadow: inset 3px 0 0 #f59e0b; }
+.r.z-conf { box-shadow: inset 3px 0 0 #3b82f6; }
+.r.z-rel { box-shadow: inset 3px 0 0 #ef4444; }
+.r.z-cl .rank, .r.z-el .rank, .r.z-conf .rank, .r.z-rel .rank { color: var(--ink); font-weight: 700; }
 .tbl-link { color: inherit; text-decoration: none; }
 .tbl-link:hover { color: var(--acc); }
 
