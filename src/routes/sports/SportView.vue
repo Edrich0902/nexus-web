@@ -249,6 +249,12 @@ const activeTable = computed(() => {
   const idx = Math.min(selectedTableIdx.value, tables.value.length - 1)
   return tables.value[idx] ?? null
 })
+function tableBadge(leagueId: number | null | undefined, direct?: string | null): string | null {
+  if (direct) return direct
+  if (!leagueId) return null
+  return leagues.value.find((lg) => lg.id === leagueId)?.badge_url ?? null
+}
+
 const activeTablePreview = computed(() => {
   const b = activeTable.value
   if (!b) return null
@@ -645,8 +651,9 @@ const fields = computed<CollectionField[]>(() => {
         <div v-else class="rows">
           <SportsEventRow v-for="e in visibleUpcoming" :key="e.id" :event="e" />
         </div>
-        <button v-if="!groupByLeague && upcoming.length > 5" type="button" class="see-all-btn" @click="showAllUpcoming = !showAllUpcoming">
-          {{ showAllUpcoming ? 'Show less' : `Show all (${upcoming.length}) →` }}
+        <button v-if="!groupByLeague && upcoming.length > 5" type="button" class="ledger-more" @click="showAllUpcoming = !showAllUpcoming">
+          <span>{{ showAllUpcoming ? 'Show less' : `Show all ${upcoming.length} upcoming` }}</span>
+          <span aria-hidden="true">{{ showAllUpcoming ? '↑' : '↓' }}</span>
         </button>
       </section>
 
@@ -664,8 +671,9 @@ const fields = computed<CollectionField[]>(() => {
           <SportsEventRow v-for="e in visibleRecent" :key="e.id" :event="e" />
         </div>
         <p v-else class="nx-muted">No results cached yet.</p>
-        <button v-if="!groupByLeague && recent.length > 5" type="button" class="see-all-btn" @click="showAllRecent = !showAllRecent">
-          {{ showAllRecent ? 'Show less' : `Show all (${recent.length}) →` }}
+        <button v-if="!groupByLeague && recent.length > 5" type="button" class="ledger-more" @click="showAllRecent = !showAllRecent">
+          <span>{{ showAllRecent ? 'Show less' : `Show all ${recent.length} results` }}</span>
+          <span aria-hidden="true">{{ showAllRecent ? '↑' : '↓' }}</span>
         </button>
       </section>
 
@@ -687,16 +695,18 @@ const fields = computed<CollectionField[]>(() => {
             :class="{ on: i === Math.min(selectedTableIdx, tables.length - 1) }"
             @click="selectedTableIdx = i"
           >
-            {{ b.league || `League ${i + 1}` }}
+            <NexusTeamBadge :src="tableBadge(b.league_id)" :label="b.league" :size="16" />
+            <span>{{ b.league || `League ${i + 1}` }}</span>
           </button>
         </div>
         <SportsTable :block="activeTablePreview" />
         <RouterLink
           v-if="activeTable.league_id && (activeTable.rows?.length ?? 0) > 5"
           :to="`/sports/leagues/${activeTable.league_id}`"
-          class="see-all-btn"
+          class="ledger-more"
         >
-          Full table ({{ activeTable.rows?.length }} teams) →
+          <span>View full table ({{ activeTable.rows?.length }} teams)</span>
+          <span aria-hidden="true">→</span>
         </RouterLink>
       </section>
 
@@ -879,18 +889,27 @@ const fields = computed<CollectionField[]>(() => {
   gap: 12px;
   transform-origin: top right;
 }
-.see-all-btn {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 0;
+.ledger-more {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 0;
   border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background: transparent;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--acc);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
   text-decoration: none;
   cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.ledger-more:hover {
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 5%, transparent);
 }
 .table-tabs {
   display: flex;
@@ -901,7 +920,10 @@ const fields = computed<CollectionField[]>(() => {
 }
 .table-tab {
   flex-shrink: 0;
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 7px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--tint);
