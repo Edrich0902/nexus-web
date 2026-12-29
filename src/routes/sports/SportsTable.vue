@@ -20,14 +20,14 @@ function zoneClass(note: string | null | undefined, rank: number, total: number)
   if (n.includes('champions')) return 'z-cl'
   if (n.includes('promotion') || n.includes('playoff')) return 'z-cl'
 
-  // Standard fallback for full 18–20 team European top-flight tables when upstream omits strDescription.
+  // Standard fallback for European top-flight leagues (works on both 5-row preview and full table).
   const league = (props.block.league ?? '').toLowerCase()
   const isTopFlight = /premier league|la liga|bundesliga|serie a|ligue 1/.test(league)
-  if (isTopFlight && total >= 16) {
+  if (isTopFlight) {
     if (rank <= 4) return 'z-cl'
     if (rank === 5) return 'z-el'
     if (rank === 6) return 'z-conf'
-    if (rank >= total - 2) return 'z-rel'
+    if (total >= 16 && rank >= total - 2) return 'z-rel'
   }
   return ''
 }
