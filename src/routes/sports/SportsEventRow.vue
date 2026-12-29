@@ -89,7 +89,10 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
 
     <span class="comp">
       <span v-if="event.is_major" class="tag">{{ event.series || 'Major' }}</span>
-      <span v-else>{{ event.league_name }}</span>
+      <span v-else>
+        {{ event.league_name }}
+        <span v-if="event.league_name && sports.isFavorite('league', sport, event.league_name)" class="followed-badge" title="Following competition">★</span>
+      </span>
     </span>
 
     <p v-if="lines.length" class="result">{{ lines.join(' · ') }}</p>

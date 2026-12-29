@@ -14,6 +14,20 @@ const error = ref<string | null>(null)
 const tab = ref<'standings' | 'upcoming' | 'results'>('standings')
 
 const league = computed(() => detail.value?.league ?? null)
+const isFollowingLeague = computed(() => {
+  if (!league.value) return false
+  return sports.isFavorite('league', String(league.value.sport_slug ?? ''), league.value.name)
+})
+
+function toggleFollowLeague(): void {
+  if (!league.value) return
+  void sports.toggleFavorite({
+    kind: 'league',
+    sport_slug: String(league.value.sport_slug ?? ''),
+    name: league.value.name,
+    badge_url: league.value.badge_url ?? null,
+  })
+}
 
 function isFollowed(team: string): boolean {
   const sport = league.value?.sport_slug ?? ''
@@ -104,6 +118,16 @@ watch(
             <h1>{{ league.name }}</h1>
             <p v-if="league.country" class="meta-line">{{ league.country }}</p>
           </div>
+          <button
+            type="button"
+            class="follow-btn"
+            :class="{ active: isFollowingLeague }"
+            :aria-pressed="isFollowingLeague"
+            @click="toggleFollowLeague"
+          >
+            <span aria-hidden="true">{{ isFollowingLeague ? '★' : '☆' }}</span>
+            <span>{{ isFollowingLeague ? 'Following' : 'Follow' }}</span>
+          </button>
         </div>
         <p v-if="league.description" class="desc">{{ league.description }}</p>
       </section>
@@ -241,6 +265,27 @@ watch(
 .team-inline { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .team-inline:hover { color: var(--acc); }
 .followed-badge { color: var(--acc); font-size: 11.5px; line-height: 1; flex-shrink: 0; }
+.follow-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--amb) 40%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+.follow-btn:hover { border-color: var(--acc); color: var(--acc); }
+.follow-btn.active {
+  border-color: color-mix(in srgb, var(--acc) 55%, transparent);
+  background: color-mix(in srgb, var(--acc) 18%, transparent);
+  color: var(--acc);
+}
 .t-crest { width: 22px; height: 22px; object-fit: contain; }
 .live-chip { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--acc); }
 

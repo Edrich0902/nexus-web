@@ -27,6 +27,7 @@ export const dockGroups: Destination[][] = [
     { key: 'kitchen', label: 'Recipes', icon: 'kitchen', to: '/kitchen', section: 'kitchen', keywords: ['kitchen', 'cook'] },
     { key: 'food-drink', label: 'Food & Drink', icon: 'food-drink', to: '/food-drink', section: 'food-drink', keywords: ['pairings'] },
     { key: 'library', label: 'Library', icon: 'library', to: '/library', section: 'library', keywords: ['books', 'reading'] },
+    { key: 'photography', label: 'Photos', icon: 'media', to: '/photography', section: 'media', keywords: ['photography', 'camera', 'exif', 'gallery'] },
   ],
   [
     { key: 'f1', label: 'Formula 1', icon: 'f1', to: '/f1', section: 'f1', keywords: ['race', 'grand prix'] },

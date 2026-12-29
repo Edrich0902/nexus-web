@@ -8,6 +8,7 @@ import { useF1Store } from '@stores/f1/f1.store'
 import { useFoodDrinkStore } from '@stores/food-drink/food-drink.store'
 import { useLibraryStore } from '@stores/library/library.store'
 import { useSportsStore } from '@stores/sports/sports.store'
+import { fetchPhotoStats, type PhotoStats } from '@services/photography/photography.service'
 import type { FoodDrinkDashboard } from '@/types/food-drink/food-drink'
 import type { F1HomeSnapshot } from '@/types/f1/f1'
 import type { GithubPulse } from '@/types/github/github'
@@ -512,6 +513,32 @@ function sportsSlides(fixtures: SportsEventSummary[]): Slide[] {
  * summary sentence and "coming up" stream items for the home screen.
  * Colour fields rotate through their pulse data every few seconds.
  */
+function photographySlides(stats: PhotoStats | null): Slide[] {
+  const total = stats?.total ?? 0
+  const spotlight = stats?.spotlight ?? []
+  const slides: Slide[] = [
+    {
+      id: 'count',
+      label: 'Photography',
+      value: fmt(total),
+      sub: stats?.avg_score != null ? `avg ${stats.avg_score}/10` : (total === 1 ? 'photo' : 'photos'),
+      to: { name: 'photography' },
+    },
+  ]
+  spotlight.slice(0, 4).forEach((p, i) => {
+    const exif = [p.focal_length, p.aperture, p.iso ? `ISO ${p.iso}` : null].filter(Boolean).join(' · ')
+    slides.push({
+      id: `photo-${i}`,
+      label: p.is_featured ? 'Featured photo' : 'Recent photo',
+      value: p.title || 'Untitled',
+      sub: exif || (p.ai_feedback?.score != null ? `${p.ai_feedback.score}/10` : undefined),
+      imageUrl: p.thumb_url || p.url,
+      to: { name: 'photography-detail', params: { id: p.id } },
+    })
+  })
+  return slides
+}
+
 export function useHomeModules() {
   const spotify = useSpotifyStore()
   const github = useGithubStore()
@@ -522,6 +549,7 @@ export function useHomeModules() {
   const now = useNow(1_000)
 
   const loading = ref(true)
+  const photoStats = ref<PhotoStats | null>(null)
 
   async function load(): Promise<void> {
     await Promise.allSettled([
@@ -531,6 +559,7 @@ export function useHomeModules() {
       sports.loadHome(),
       github.loadPulse(),
       spotify.loadHub(),
+      fetchPhotoStats().then((s) => { photoStats.value = s }),
     ])
     loading.value = false
   }
@@ -561,6 +590,7 @@ export function useHomeModules() {
       field('kitchen', 'kitchen', pick(kitchenSlides(dash), t, 'kitchen'), 3),
       field('food-drink', 'food-drink', pick(pairingSlides(dash), t, 'food-drink'), 3),
       field('sports', 'sports', pick(sportsSlides(fixtures.value), t, 'sports'), 3),
+      field('photography', 'media', pick(photographySlides(photoStats.value), t, 'photography'), 3),
     ]
   })
 
