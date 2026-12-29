@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
+import { useSportsStore } from '@stores/sports/sports.store'
 import type { SportsStandingBlock } from '@/types/sports/sports'
 import { tableRows, zoneClass } from './sports'
 
@@ -10,7 +11,24 @@ const props = defineProps<{
   block: SportsStandingBlock
 }>()
 
+const sports = useSportsStore()
+onMounted(() => {
+  if (!sports.favorites.length) void sports.loadFavorites()
+})
+
+const sportSlug = computed(() => (props.block as { sport_slug?: string }).sport_slug || sports.overviewSport || '')
 const rows = computed(() => tableRows(props.block))
+
+function isFollowed(team: string): boolean {
+  if (sportSlug.value) return sports.isFavorite('team', sportSlug.value, team)
+  const key = team.trim().toLowerCase()
+  return sports.favorites.some((f) => f.kind === 'team' && f.name.trim().toLowerCase() === key)
+}
+
+function teamTo(team: string): string {
+  const base = `/sports/teams/${encodeURIComponent(team)}`
+  return sportSlug.value ? `${base}?sport=${encodeURIComponent(sportSlug.value)}` : base
+}
 
 const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'var(--bad)' }
 </script>
@@ -37,7 +55,8 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
         <span class="rank" role="cell">{{ row.rank }}</span>
         <span class="club" role="cell">
           <NexusTeamBadge :src="row.badge" :label="row.team" :size="22" />
-          <RouterLink :to="`/sports/teams/${encodeURIComponent(row.team)}`" class="name tbl-link">{{ row.team }}</RouterLink>
+          <RouterLink :to="teamTo(row.team)" class="name tbl-link">{{ row.team }}</RouterLink>
+          <span v-if="isFollowed(row.team)" class="followed-badge" title="Following" aria-label="Following">★</span>
         </span>
         <span class="form-col form" role="cell">
           <i v-for="(f, i) in row.form" :key="i" :style="{ background: FORM[f] ?? 'var(--ink-4)' }" :title="f" />
@@ -131,6 +150,13 @@ h3 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.followed-badge {
+  color: var(--acc);
+  font-size: 11.5px;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .form {
