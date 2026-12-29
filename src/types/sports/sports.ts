@@ -5,6 +5,7 @@ export type SportsSlug =
   | 'golf'
   | 'darts'
   | 'field-hockey'
+  | 'cricket'
 
 export interface SportsStatus {
   provider: string
@@ -117,6 +118,7 @@ export const SPORT_LABELS: Record<SportsSlug, string> = {
   golf: 'Golf',
   darts: 'Darts',
   'field-hockey': 'Field Hockey',
+  cricket: 'Cricket',
 }
 
 export const SPORT_ROUTES: SportsSlug[] = [
@@ -126,4 +128,5 @@ export const SPORT_ROUTES: SportsSlug[] = [
   'golf',
   'darts',
   'field-hockey',
+  'cricket',
 ]
