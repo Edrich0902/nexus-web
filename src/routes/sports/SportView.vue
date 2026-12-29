@@ -507,7 +507,8 @@ const fields = computed<CollectionField[]>(() => {
           <button type="button" class="filter-fav" :class="{ active: activeFilterCount > 0 || showFilters }" @click="showFilters = !showFilters">
             Filters{{ activeFilterCount ? ` (${activeFilterCount})` : '' }}
           </button>
-          <div v-if="showFilters" class="filter-pop">
+          <Transition name="filter-pop">
+            <div v-if="showFilters" class="filter-pop">
             <div class="fp-group">
               <span class="sd-label">Date window</span>
               <div class="fp-chips">
@@ -543,7 +544,8 @@ const fields = computed<CollectionField[]>(() => {
             >
               Reset all
             </button>
-          </div>
+            </div>
+          </Transition>
         </div>
       </div>
 
@@ -812,6 +814,18 @@ const fields = computed<CollectionField[]>(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transform-origin: top right;
+}
+.filter-pop-enter-active {
+  transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.filter-pop-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.filter-pop-enter-from,
+.filter-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
 }
 .fp-group { display: flex; flex-direction: column; gap: 6px; }
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
