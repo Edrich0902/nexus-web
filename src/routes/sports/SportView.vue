@@ -538,10 +538,20 @@ const fields = computed<CollectionField[]>(() => {
             </div>
             <div v-if="leagues.length" class="fp-group">
               <span class="sd-label">Competition</span>
-              <select v-model="selectedLeague" class="filter-select">
-                <option value="">All competitions</option>
-                <option v-for="lg in leagues" :key="lg.id" :value="lg.name">{{ lg.name }}</option>
-              </select>
+              <div class="fp-chips">
+                <button type="button" :class="{ on: !selectedLeague }" @click="selectedLeague = ''">All</button>
+                <button
+                  v-for="lg in leagues"
+                  :key="lg.id"
+                  type="button"
+                  class="fp-chip-badge"
+                  :class="{ on: selectedLeague === lg.name }"
+                  @click="selectedLeague = lg.name"
+                >
+                  <NexusTeamBadge :src="lg.badge_url" :label="lg.name" :size="16" />
+                  <span>{{ lg.name }}</span>
+                </button>
+              </div>
             </div>
             <div class="fp-chips">
               <button type="button" :class="{ on: favoritesOnly }" @click="favoritesOnly = !favoritesOnly">Favourites only</button>
@@ -966,6 +976,12 @@ const fields = computed<CollectionField[]>(() => {
   color: var(--ink-2);
   font-size: 12px;
   cursor: pointer;
+}
+.fp-chips button.fp-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
 }
 .fp-chips button.on {
   border-color: var(--acc);
