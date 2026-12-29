@@ -2,16 +2,31 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchLeagueDetail } from '@services/sports/hubs.service'
+import { useSportsStore } from '@stores/sports/sports.store'
 import type { LeagueDetailPayload } from '@/types/sports/hubs'
 import { zoneClass } from './sports'
 
 const route = useRoute()
+const sports = useSportsStore()
 const detail = ref<LeagueDetailPayload | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const tab = ref<'standings' | 'upcoming' | 'results'>('standings')
 
 const league = computed(() => detail.value?.league ?? null)
+
+function isFollowed(team: string): boolean {
+  const sport = league.value?.sport_slug ?? ''
+  if (sport) return sports.isFavorite('team', sport, team)
+  const key = team.trim().toLowerCase()
+  return sports.favorites.some((f) => f.kind === 'team' && f.name.trim().toLowerCase() === key)
+}
+
+function teamTo(team: string): string {
+  const sport = league.value?.sport_slug ?? ''
+  const base = `/sports/teams/${encodeURIComponent(team)}`
+  return sport ? `${base}?sport=${encodeURIComponent(sport)}` : base
+}
 
 function abbr(name: string | null | undefined): string {
   if (!name) return '—'
@@ -32,6 +47,7 @@ async function load(id: number): Promise<void> {
   loading.value = true
   error.value = null
   try {
+    if (!sports.favorites.length) void sports.loadFavorites()
     const data = await fetchLeagueDetail(id)
     if (reqId !== loadReqId) return
     detail.value = data
@@ -117,9 +133,10 @@ watch(
               >
                 <td class="mono muted rank-cell">{{ r.rank }}</td>
                 <td class="left">
-                  <RouterLink :to="`/sports/teams/${encodeURIComponent(r.team)}`" class="team-inline">
+                  <RouterLink :to="teamTo(r.team)" class="team-inline">
                     <img v-if="r.badge_url" :src="r.badge_url" alt="" class="t-crest" />
                     <span>{{ r.team }}</span>
+                    <span v-if="isFollowed(r.team)" class="followed-badge" title="Following" aria-label="Following">★</span>
                   </RouterLink>
                 </td>
                 <td class="mono">{{ r.played }}</td>
@@ -223,6 +240,7 @@ watch(
 .mini-table .left { text-align: left; }
 .team-inline { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .team-inline:hover { color: var(--acc); }
+.followed-badge { color: var(--acc); font-size: 11.5px; line-height: 1; flex-shrink: 0; }
 .t-crest { width: 22px; height: 22px; object-fit: contain; }
 .live-chip { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; color: var(--acc); }
 

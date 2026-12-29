@@ -42,20 +42,15 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
 
     <div v-if="matchup" class="match">
       <span class="side home" :class="{ won: winner === 'home', lost: winner === 'away' }">
-        <button
-          v-if="event.home_team"
-          type="button"
-          class="fav-btn"
-          :class="{ active: sports.isFavorite('team', sport, event.home_team) }"
-          :title="sports.isFavorite('team', sport, event.home_team) ? `Unpin ${event.home_team}` : `Pin ${event.home_team}`"
-          :aria-label="sports.isFavorite('team', sport, event.home_team) ? `Unpin ${event.home_team}` : `Pin ${event.home_team}`"
-          @click.stop="sports.toggleFavorite({ kind: 'team', sport_slug: sport, name: event.home_team!, badge_url: event.home_badge_url ?? null })"
-        >
-          {{ sports.isFavorite('team', sport, event.home_team) ? '★' : '☆' }}
-        </button>
+        <span
+          v-if="event.home_team && sports.isFavorite('team', sport, event.home_team)"
+          class="followed-badge"
+          title="Following"
+          aria-label="Following"
+        >★</span>
         <RouterLink
           v-if="event.home_team"
-          :to="`/sports/teams/${encodeURIComponent(event.home_team)}`"
+          :to="`/sports/teams/${encodeURIComponent(event.home_team)}?sport=${encodeURIComponent(sport)}`"
           class="team linkable"
           @click.stop
         >{{ teamLabel(event.home_team, sport) }}</RouterLink>
@@ -70,22 +65,17 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
         <NexusTeamBadge :src="event.away_badge_url" :label="event.away_team" :size="26" />
         <RouterLink
           v-if="event.away_team"
-          :to="`/sports/teams/${encodeURIComponent(event.away_team)}`"
+          :to="`/sports/teams/${encodeURIComponent(event.away_team)}?sport=${encodeURIComponent(sport)}`"
           class="team linkable"
           @click.stop
         >{{ teamLabel(event.away_team, sport) }}</RouterLink>
         <span v-else class="team">{{ teamLabel(event.away_team, sport) }}</span>
-        <button
-          v-if="event.away_team"
-          type="button"
-          class="fav-btn"
-          :class="{ active: sports.isFavorite('team', sport, event.away_team) }"
-          :title="sports.isFavorite('team', sport, event.away_team) ? `Unpin ${event.away_team}` : `Pin ${event.away_team}`"
-          :aria-label="sports.isFavorite('team', sport, event.away_team) ? `Unpin ${event.away_team}` : `Pin ${event.away_team}`"
-          @click.stop="sports.toggleFavorite({ kind: 'team', sport_slug: sport, name: event.away_team!, badge_url: event.away_badge_url ?? null })"
-        >
-          {{ sports.isFavorite('team', sport, event.away_team) ? '★' : '☆' }}
-        </button>
+        <span
+          v-if="event.away_team && sports.isFavorite('team', sport, event.away_team)"
+          class="followed-badge"
+          title="Following"
+          aria-label="Following"
+        >★</span>
       </span>
     </div>
 
@@ -168,18 +158,11 @@ const where = computed(() => [props.event.venue, props.event.country].filter(Boo
   50% { opacity: 0.35; transform: scale(0.8); }
 }
 
-.fav-btn {
-  margin-left: 6px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: 13px;
-  cursor: pointer;
-  padding: 0 3px;
-}
-
-.fav-btn.active {
+.followed-badge {
   color: var(--acc);
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .match {

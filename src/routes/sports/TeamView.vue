@@ -2,10 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchTeamDetail } from '@services/sports/hubs.service'
+import { useSportsStore } from '@stores/sports/sports.store'
 import type { TeamDetailPayload } from '@/types/sports/hubs'
 import { safeHttpUrl } from './sports'
 
 const route = useRoute()
+const sports = useSportsStore()
 const detail = ref<TeamDetailPayload | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -14,6 +16,20 @@ const teamAccent = ref('#4fc3b4')
 
 const profile = computed(() => detail.value?.profile ?? null)
 const primaryStanding = computed(() => detail.value?.standings[0] ?? null)
+const isFollowing = computed(() => {
+  if (!profile.value || profile.value.kind === 'player') return false
+  return sports.isFavorite('team', String(profile.value.sport_slug ?? ''), profile.value.name)
+})
+
+function toggleFollow(): void {
+  if (!profile.value || profile.value.kind === 'player') return
+  void sports.toggleFavorite({
+    kind: 'team',
+    sport_slug: String(profile.value.sport_slug ?? ''),
+    name: profile.value.name,
+    badge_url: profile.value.badge_url ?? null,
+  })
+}
 
 function abbr(name: string | null | undefined): string {
   if (!name) return '—'
@@ -73,6 +89,7 @@ async function load(slug: string): Promise<void> {
   loading.value = true
   error.value = null
   try {
+    if (!sports.favorites.length) void sports.loadFavorites()
     const sport = typeof route.query.sport === 'string' ? route.query.sport : undefined
     const data = await fetchTeamDetail(slug, sport)
     if (reqId !== loadReqId) return
@@ -151,8 +168,21 @@ watch(
             </div>
           </div>
 
-          <div v-if="profile.jersey_url" class="kit-stage">
-            <img :src="profile.jersey_url" alt="Team kit" class="kit-img" />
+          <div class="hero-actions">
+            <button
+              v-if="profile.kind !== 'player'"
+              type="button"
+              class="follow-btn"
+              :class="{ active: isFollowing }"
+              :aria-pressed="isFollowing"
+              @click="toggleFollow"
+            >
+              <span aria-hidden="true">{{ isFollowing ? '★' : '☆' }}</span>
+              <span>{{ isFollowing ? 'Following' : 'Follow' }}</span>
+            </button>
+            <div v-if="profile.jersey_url" class="kit-stage">
+              <img :src="profile.jersey_url" alt="Team kit" class="kit-img" />
+            </div>
           </div>
         </div>
 
@@ -447,6 +477,27 @@ watch(
 .meta-line { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-2); }
 .meta-line span + span::before { content: '·'; margin-right: 14px; color: var(--ink-3); }
 
+.hero-actions { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.follow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--amb) 40%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+.follow-btn:hover { border-color: var(--t-acc); color: var(--t-acc); }
+.follow-btn.active {
+  border-color: color-mix(in srgb, var(--t-acc) 55%, transparent);
+  background: color-mix(in srgb, var(--t-acc) 18%, transparent);
+  color: var(--t-acc);
+}
 .kit-stage {
   width: 96px;
   height: 96px;
