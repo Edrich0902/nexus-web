@@ -95,7 +95,8 @@ h3 {
 }
 .r.body:hover { background: var(--tint); }
 .r.leader { background: color-mix(in srgb, var(--acc) 7%, transparent); }
-.r.top4 .rank { box-shadow: inset 3px 0 0 var(--acc); padding-left: 6px; color: var(--ink); font-weight: 700; }
+.r.top4 { box-shadow: inset 3px 0 0 var(--acc); }
+.r.top4 .rank { color: var(--ink); font-weight: 700; }
 .tbl-link { color: inherit; text-decoration: none; }
 .tbl-link:hover { color: var(--acc); }
 
