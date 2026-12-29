@@ -25,6 +25,13 @@ function isFollowed(team: string): boolean {
   return sports.favorites.some((f) => f.kind === 'team' && f.name.trim().toLowerCase() === key)
 }
 
+function isLeagueFollowed(league: string | null | undefined): boolean {
+  if (!league) return false
+  if (sportSlug.value) return sports.isFavorite('league', sportSlug.value, league)
+  const key = league.trim().toLowerCase()
+  return sports.favorites.some((f) => f.kind === 'league' && f.name.trim().toLowerCase() === key)
+}
+
 function teamTo(team: string): string {
   const base = `/sports/teams/${encodeURIComponent(team)}`
   return sportSlug.value ? `${base}?sport=${encodeURIComponent(sportSlug.value)}` : base
@@ -39,6 +46,12 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
       <h3>
         <RouterLink v-if="block.league_id" :to="`/sports/leagues/${block.league_id}`" class="tbl-link">{{ block.league }}</RouterLink>
         <template v-else>{{ block.league }}</template>
+        <span
+          v-if="isLeagueFollowed(block.league)"
+          class="followed-badge"
+          style="margin-left: 6px; vertical-align: middle"
+          title="Following competition"
+        >★</span>
       </h3>
       <span class="season">{{ block.season }}</span>
     </header>

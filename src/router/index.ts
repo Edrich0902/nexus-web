@@ -52,6 +52,24 @@ const routes: RouteRecordRaw[] = [
     meta: handleMeta(true, true, 'Goals'),
   },
   {
+    path: '/photography',
+    name: 'photography',
+    component: () => import('@routes/photography/PhotographyView.vue'),
+    meta: handleMeta(true, true, 'Photography'),
+  },
+  {
+    path: '/photography/progress',
+    name: 'photography-progress',
+    component: () => import('@routes/photography/PhotoProgressView.vue'),
+    meta: handleMeta(true, true, 'Photography Progress'),
+  },
+  {
+    path: '/photography/:id',
+    name: 'photography-detail',
+    component: () => import('@routes/photography/PhotoDetailView.vue'),
+    meta: handleMeta(true, true, 'Photo'),
+  },
+  {
     path: '/spotify',
     name: 'spotify',
     component: () => import('@routes/spotify/SpotifyView.vue'),
