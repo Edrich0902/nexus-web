@@ -7,6 +7,7 @@ import NxIcon from '@design/components/NxIcon.vue'
 import NxSectionHeader from '@design/components/NxSectionHeader.vue'
 import NxEmptyState from '@design/components/NxEmptyState.vue'
 import NxPillNav, { type PillNavItem } from '@design/components/NxPillNav.vue'
+import NxSkeletonRows from '@design/components/skeletons/NxSkeletonRows.vue'
 import type { ViewState } from '@design/templates/types'
 import NexusSportIcon from '@components/nexus-sport-icon/NexusSportIcon.vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
@@ -583,7 +584,10 @@ const fields = computed<CollectionField[]>(() => {
           </ul>
         </template>
         <template v-if="favTeams.length || favLeagues.length">
-          <div v-if="followingLoading" class="sd-muted">Loading your feed…</div>
+          <div v-if="followingLoading" class="following-sk">
+            <NxSectionHeader title="Latest news" />
+            <NxSkeletonRows :rows="4" :thumb="true" />
+          </div>
           <template v-else>
             <section v-if="followingUpcoming.length">
               <NxSectionHeader title="Your upcoming" />
