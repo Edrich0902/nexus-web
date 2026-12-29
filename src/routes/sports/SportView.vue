@@ -7,14 +7,14 @@ import NxIcon from '@design/components/NxIcon.vue'
 import NxSectionHeader from '@design/components/NxSectionHeader.vue'
 import NxEmptyState from '@design/components/NxEmptyState.vue'
 import NxPillNav, { type PillNavItem } from '@design/components/NxPillNav.vue'
+import NxSkeletonRows from '@design/components/skeletons/NxSkeletonRows.vue'
 import type { ViewState } from '@design/templates/types'
 import NexusSportIcon from '@components/nexus-sport-icon/NexusSportIcon.vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
-import * as sportsService from '@services/sports.service'
-import { searchSports } from '@services/sports/hubs.service'
-import type { SportsSearchPayload } from '@/types/sports/hubs'
+import { fetchFollowingFeed, searchSports } from '@services/sports/hubs.service'
+import type { SportsNewsItem, SportsSearchPayload } from '@/types/sports/hubs'
 import { useSportsStore } from '@stores/sports/sports.store'
 import { SPORT_LABELS, type SportsEventSummary, type SportsSlug } from '@/types/sports/sports'
 import SportsEventRow from './SportsEventRow.vue'
@@ -24,6 +24,7 @@ import {
   eventWhen,
   hasMatchup,
   hasScore,
+  safeHttpUrl,
   sizedImage,
   tableRows,
   teamLabel,
@@ -40,6 +41,9 @@ const globalQuery = ref('')
 const searchResults = ref<SportsSearchPayload | null>(null)
 const searchLoading = ref(false)
 const showFilters = ref(false)
+const showAllUpcoming = ref(false)
+const showAllRecent = ref(false)
+const selectedTableIdx = ref(0)
 const dateWindow = ref<'all' | 'today' | 'week' | 'month'>('all')
 const statusFilter = ref<'all' | 'upcoming' | 'results'>('all')
 const groupByLeague = ref(false)
@@ -86,6 +90,9 @@ watch(slug, async (s) => {
   dateWindow.value = 'all'
   statusFilter.value = 'all'
   showFilters.value = false
+  showAllUpcoming.value = false
+  showAllRecent.value = false
+  selectedTableIdx.value = 0
   if (s === 'following') {
     await sports.loadFavorites()
     await loadFollowingFeed()
@@ -174,59 +181,24 @@ const favLeagues = computed(() => sports.favorites.filter((f) => f.kind === 'lea
 const followingLoading = ref(false)
 const followingUpcoming = ref<SportsEventSummary[]>([])
 const followingRecent = ref<SportsEventSummary[]>([])
+const followingNews = ref<SportsNewsItem[]>([])
 let followingReqId = 0
 
 async function loadFollowingFeed(): Promise<void> {
   const reqId = ++followingReqId
-  const favs = sports.favorites
-  if (!favs.length) {
-    followingUpcoming.value = []
-    followingRecent.value = []
-    followingLoading.value = false
-    return
-  }
-  const uniqueSports = [...new Set(favs.map((f) => f.sport_slug).filter(Boolean))]
-  const favNames = new Set(favs.map((f) => f.name.toLowerCase()))
-  const matchesFav = (e: SportsEventSummary) =>
-    favNames.has((e.home_team ?? '').toLowerCase()) ||
-    favNames.has((e.away_team ?? '').toLowerCase()) ||
-    favNames.has((e.league_name ?? '').toLowerCase())
-
   followingLoading.value = true
   try {
-    const payloads = await Promise.all(
-      uniqueSports.map(async (s) => {
-        try {
-          return await sportsService.getSportOverview(s)
-        } catch {
-          return null
-        }
-      }),
-    )
+    const feed = await fetchFollowingFeed()
     if (reqId !== followingReqId) return
-    const seenUp = new Set<number>()
-    const seenRec = new Set<number>()
-    const up: SportsEventSummary[] = []
-    const rec: SportsEventSummary[] = []
-    for (const p of payloads) {
-      if (!p) continue
-      for (const e of p.upcoming ?? []) {
-        if (matchesFav(e) && !seenUp.has(e.id)) {
-          seenUp.add(e.id)
-          up.push(e)
-        }
-      }
-      for (const e of p.recent ?? []) {
-        if (matchesFav(e) && !seenRec.has(e.id)) {
-          seenRec.add(e.id)
-          rec.push(e)
-        }
-      }
+    followingUpcoming.value = [...(feed.live ?? []), ...(feed.upcoming ?? [])].slice(0, 25) as unknown as SportsEventSummary[]
+    followingRecent.value = (feed.recent ?? []).slice(0, 25) as unknown as SportsEventSummary[]
+    followingNews.value = feed.news ?? []
+  } catch {
+    if (reqId === followingReqId) {
+      followingUpcoming.value = []
+      followingRecent.value = []
+      followingNews.value = []
     }
-    up.sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''))
-    rec.sort((a, b) => (b.starts_at ?? '').localeCompare(a.starts_at ?? ''))
-    followingUpcoming.value = up.slice(0, 20)
-    followingRecent.value = rec.slice(0, 20)
   } finally {
     if (reqId === followingReqId) followingLoading.value = false
   }
@@ -272,6 +244,24 @@ const recentGroups = computed(() => groupEvents(recent.value))
 const majors = computed(() => (overview.value?.majors ?? []).filter(matchesFilters))
 const leagues = computed(() => overview.value?.leagues ?? [])
 const tables = computed(() => (overview.value?.standings ?? []).filter((b) => b.rows?.length))
+const visibleUpcoming = computed(() => (showAllUpcoming.value ? upcoming.value : upcoming.value.slice(0, 5)))
+const visibleRecent = computed(() => (showAllRecent.value ? recent.value : recent.value.slice(0, 5)))
+const activeTable = computed(() => {
+  if (!tables.value.length) return null
+  const idx = Math.min(selectedTableIdx.value, tables.value.length - 1)
+  return tables.value[idx] ?? null
+})
+function tableBadge(leagueId: number | null | undefined, direct?: string | null): string | null {
+  if (direct) return direct
+  if (!leagueId) return null
+  return leagues.value.find((lg) => lg.id === leagueId)?.badge_url ?? null
+}
+
+const activeTablePreview = computed(() => {
+  const b = activeTable.value
+  if (!b) return null
+  return { ...b, rows: (b.rows ?? []).slice(0, 5) }
+})
 
 const hero = computed(() => {
   const next = upcoming.value[0]
@@ -549,10 +539,20 @@ const fields = computed<CollectionField[]>(() => {
             </div>
             <div v-if="leagues.length" class="fp-group">
               <span class="sd-label">Competition</span>
-              <select v-model="selectedLeague" class="filter-select">
-                <option value="">All competitions</option>
-                <option v-for="lg in leagues" :key="lg.id" :value="lg.name">{{ lg.name }}</option>
-              </select>
+              <div class="fp-chips">
+                <button type="button" :class="{ on: !selectedLeague }" @click="selectedLeague = ''">All</button>
+                <button
+                  v-for="lg in leagues"
+                  :key="lg.id"
+                  type="button"
+                  class="fp-chip-badge"
+                  :class="{ on: selectedLeague === lg.name }"
+                  @click="selectedLeague = lg.name"
+                >
+                  <NexusTeamBadge :src="lg.badge_url" :label="lg.name" :size="16" />
+                  <span>{{ lg.name }}</span>
+                </button>
+              </div>
             </div>
             <div class="fp-chips">
               <button type="button" :class="{ on: favoritesOnly }" @click="favoritesOnly = !favoritesOnly">Favourites only</button>
@@ -595,7 +595,10 @@ const fields = computed<CollectionField[]>(() => {
           </ul>
         </template>
         <template v-if="favTeams.length || favLeagues.length">
-          <div v-if="followingLoading" class="sd-muted">Loading your feed…</div>
+          <div v-if="followingLoading" class="following-sk">
+            <NxSectionHeader title="Latest news" />
+            <NxSkeletonRows :rows="4" :thumb="true" />
+          </div>
           <template v-else>
             <section v-if="followingUpcoming.length">
               <NxSectionHeader title="Your upcoming" />
@@ -609,7 +612,28 @@ const fields = computed<CollectionField[]>(() => {
                 <SportsEventRow v-for="e in followingRecent" :key="e.id" :event="e" />
               </div>
             </section>
-            <div v-if="!followingUpcoming.length && !followingRecent.length" class="sd-muted">
+            <section v-if="followingNews.length">
+              <NxSectionHeader title="Latest news" />
+              <div class="f-news-list">
+                <component
+                  :is="safeHttpUrl(n.url) ? 'a' : 'div'"
+                  v-for="(n, ni) in followingNews"
+                  :key="ni"
+                  :href="safeHttpUrl(n.url) ?? undefined"
+                  :target="safeHttpUrl(n.url) ? '_blank' : undefined"
+                  :rel="safeHttpUrl(n.url) ? 'noopener noreferrer' : undefined"
+                  class="f-news-row"
+                >
+                  <img v-if="n.image_url" :src="n.image_url" alt="" class="f-news-thumb" />
+                  <div class="f-news-copy">
+                    <strong>{{ n.headline }}</strong>
+                    <small v-if="n.description">{{ n.description }}</small>
+                  </div>
+                  <span class="f-news-src">{{ n.source }}</span>
+                </component>
+              </div>
+            </section>
+            <div v-if="!followingUpcoming.length && !followingRecent.length && !followingNews.length" class="sd-muted">
               No upcoming fixtures or recent results for your followed teams yet.
             </div>
           </template>
@@ -634,31 +658,45 @@ const fields = computed<CollectionField[]>(() => {
         <NxSectionHeader title="Coming up" />
         <template v-if="groupByLeague">
           <div v-for="g in upcomingGroups" :key="g.league" class="league-group">
-            <div class="sd-label">{{ g.league }}</div>
+            <div class="sd-label lg-head">
+              <NexusTeamBadge :src="leagues.find((l) => l.name === g.league)?.badge_url ?? g.events[0]?.league_badge_url ?? null" :label="g.league" :size="16" />
+              <span>{{ g.league }}</span>
+            </div>
             <div class="rows">
               <SportsEventRow v-for="e in g.events" :key="e.id" :event="e" />
             </div>
           </div>
         </template>
         <div v-else class="rows">
-          <SportsEventRow v-for="e in upcoming" :key="e.id" :event="e" />
+          <SportsEventRow v-for="e in visibleUpcoming" :key="e.id" :event="e" />
         </div>
+        <button v-if="!groupByLeague && upcoming.length > 5" type="button" class="ledger-more" @click="showAllUpcoming = !showAllUpcoming">
+          <span>{{ showAllUpcoming ? 'Show less' : `Show all ${upcoming.length} upcoming` }}</span>
+          <span aria-hidden="true">{{ showAllUpcoming ? '↑' : '↓' }}</span>
+        </button>
       </section>
 
       <section v-if="statusFilter !== 'upcoming'">
         <NxSectionHeader title="Results" />
         <template v-if="recent.length && groupByLeague">
           <div v-for="g in recentGroups" :key="g.league" class="league-group">
-            <div class="sd-label">{{ g.league }}</div>
+            <div class="sd-label lg-head">
+              <NexusTeamBadge :src="leagues.find((l) => l.name === g.league)?.badge_url ?? g.events[0]?.league_badge_url ?? null" :label="g.league" :size="16" />
+              <span>{{ g.league }}</span>
+            </div>
             <div class="rows">
               <SportsEventRow v-for="e in g.events" :key="e.id" :event="e" />
             </div>
           </div>
         </template>
         <div v-else-if="recent.length" class="rows">
-          <SportsEventRow v-for="e in recent" :key="e.id" :event="e" />
+          <SportsEventRow v-for="e in visibleRecent" :key="e.id" :event="e" />
         </div>
         <p v-else class="nx-muted">No results cached yet.</p>
+        <button v-if="!groupByLeague && recent.length > 5" type="button" class="ledger-more" @click="showAllRecent = !showAllRecent">
+          <span>{{ showAllRecent ? 'Show less' : `Show all ${recent.length} results` }}</span>
+          <span aria-hidden="true">{{ showAllRecent ? '↑' : '↓' }}</span>
+        </button>
       </section>
 
       <section v-if="majors.length">
@@ -668,11 +706,30 @@ const fields = computed<CollectionField[]>(() => {
         </div>
       </section>
 
-      <section v-if="tables.length">
+      <section v-if="activeTable && activeTablePreview">
         <NxSectionHeader title="Tables" />
-        <div class="tables">
-          <SportsTable v-for="b in tables" :key="`${b.league_id}-${b.season}`" :block="b" />
+        <div v-if="tables.length > 1" class="table-tabs">
+          <button
+            v-for="(b, i) in tables"
+            :key="`${b.league_id}-${b.season}`"
+            type="button"
+            class="table-tab"
+            :class="{ on: i === Math.min(selectedTableIdx, tables.length - 1) }"
+            @click="selectedTableIdx = i"
+          >
+            <NexusTeamBadge :src="tableBadge(b.league_id)" :label="b.league" :size="16" />
+            <span>{{ b.league || `League ${i + 1}` }}</span>
+          </button>
         </div>
+        <SportsTable :block="activeTablePreview" />
+        <RouterLink
+          v-if="activeTable.league_id && (activeTable.rows?.length ?? 0) > 5"
+          :to="`/sports/leagues/${activeTable.league_id}`"
+          class="ledger-more"
+        >
+          <span>View full table ({{ activeTable.rows?.length }} teams)</span>
+          <span aria-hidden="true">→</span>
+        </RouterLink>
       </section>
 
       <section v-if="leagues.length">
@@ -854,6 +911,60 @@ const fields = computed<CollectionField[]>(() => {
   gap: 12px;
   transform-origin: top right;
 }
+.ledger-more {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.ledger-more:hover {
+  color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 5%, transparent);
+}
+.table-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+.table-tab {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.table-tab.on {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 16%, transparent);
+  color: var(--acc);
+}
+.lg-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
 .league-group + .league-group {
   margin-top: 14px;
 }
@@ -879,12 +990,26 @@ const fields = computed<CollectionField[]>(() => {
   font-size: 12px;
   cursor: pointer;
 }
+.fp-chips button.fp-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+}
 .fp-chips button.on {
   border-color: var(--acc);
   background: color-mix(in srgb, var(--acc) 16%, transparent);
   color: var(--acc);
 }
 .following-panel { display: flex; flex-direction: column; gap: 18px; }
+.f-news-list { display: flex; flex-direction: column; }
+.f-news-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.f-news-row:hover strong { color: var(--acc); }
+.f-news-thumb { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.f-news-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.f-news-copy strong { font-size: 13.5px; font-weight: 600; }
+.f-news-copy small { font-size: 12px; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.f-news-src { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); flex-shrink: 0; }
 
 .filter-input,
 .filter-select {

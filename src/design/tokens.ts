@@ -182,6 +182,7 @@ export const accents = {
     golf: '#8fd16a',
     darts: '#e85d5d',
     'field-hockey': '#4db8d0',
+    cricket: '#73c66c',
     f1: '#e10600',
   },
 } as const

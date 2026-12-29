@@ -62,6 +62,7 @@ export const subDestinations: Destination[] = [
   { key: 'sport-golf', label: 'Golf', icon: 'sports', to: '/sports/golf', section: 'sports' },
   { key: 'sport-darts', label: 'Darts', icon: 'sports', to: '/sports/darts', section: 'sports' },
   { key: 'sport-field-hockey', label: 'Field hockey', icon: 'sports', to: '/sports/field-hockey', section: 'sports' },
+  { key: 'sport-cricket', label: 'Cricket', icon: 'sports', to: '/sports/cricket', section: 'sports' },
 ]
 
 export const primaryDestinations: Destination[] = dockGroups.flat()

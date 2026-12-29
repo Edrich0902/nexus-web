@@ -282,6 +282,30 @@ watch(
             </div>
           </div>
 
+          <div v-if="!isTourney && (detail?.splits?.home || detail?.splits?.away)" class="tape-section">
+            <div class="tape-head">Form &amp; season splits</div>
+            <div class="tape-row">
+              <b class="mono home-c">{{ detail?.splits?.home ? `${detail.splits.home.wins}W–${detail.splits.home.draws}D–${detail.splits.home.losses}L` : '—' }}</b>
+              <span>Recent record</span>
+              <b class="mono away-c">{{ detail?.splits?.away ? `${detail.splits.away.wins}W–${detail.splits.away.draws}D–${detail.splits.away.losses}L` : '—' }}</b>
+            </div>
+            <div class="tape-row">
+              <b class="mono home-c">{{ detail?.splits?.home?.avg_gf ?? '—' }}</b>
+              <span>Avg scored</span>
+              <b class="mono away-c">{{ detail?.splits?.away?.avg_gf ?? '—' }}</b>
+            </div>
+            <div class="tape-row">
+              <b class="mono home-c">{{ detail?.splits?.home?.clean_sheets ?? '—' }}</b>
+              <span>Clean sheets</span>
+              <b class="mono away-c">{{ detail?.splits?.away?.clean_sheets ?? '—' }}</b>
+            </div>
+            <div class="tape-row">
+              <b class="mono home-c">{{ detail?.splits?.home?.streak ?? '—' }}</b>
+              <span>Streak</span>
+              <b class="mono away-c">{{ detail?.splits?.away?.streak ?? '—' }}</b>
+            </div>
+          </div>
+
           <dl class="meta-strip">
             <div><dt>{{ ev.sport_slug === 'golf' ? 'Course' : 'Venue' }}</dt><dd>{{ detail?.live.venue || ev.venue || 'TBC' }}</dd></div>
             <div><dt>Country</dt><dd>{{ ev.country || '—' }}</dd></div>
@@ -400,6 +424,18 @@ watch(
 
         <!-- H2H -->
         <div v-else-if="tab === 'h2h'" key="h2h" class="ledger-list">
+          <div v-if="detail?.h2h_summary && detail.h2h_summary.played > 0" class="h2h-summary">
+            <div class="h2h-sum-head">
+              <b class="mono home-c">{{ detail.h2h_summary.home_wins }} {{ ev.home_team }} wins</b>
+              <span class="mono muted">{{ detail.h2h_summary.draws }} draws · avg {{ detail.h2h_summary.avg_goals }}/g</span>
+              <b class="mono away-c">{{ detail.h2h_summary.away_wins }} {{ ev.away_team }} wins</b>
+            </div>
+            <div class="h2h-bar">
+              <i class="hb-home" :style="{ width: `${(detail.h2h_summary.home_wins / detail.h2h_summary.played) * 100}%` }" />
+              <i class="hb-draw" :style="{ width: `${(detail.h2h_summary.draws / detail.h2h_summary.played) * 100}%` }" />
+              <i class="hb-away" :style="{ width: `${(detail.h2h_summary.away_wins / detail.h2h_summary.played) * 100}%` }" />
+            </div>
+          </div>
           <RouterLink v-for="m in detail?.h2h" :key="m.id" :to="`/sports/events/${m.id}`" class="h2h-row">
             <span class="mono muted">{{ m.event_date }}</span>
             <span class="h2h-teams">
@@ -526,6 +562,20 @@ watch(
 .pos-pill { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); text-transform: uppercase; }
 
 .ledger-list { display: flex; flex-direction: column; }
+.h2h-summary {
+  padding: 14px 0 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.h2h-sum-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12.5px; flex-wrap: wrap; }
+.h2h-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--tint); }
+.hb-home { background: var(--home-c, var(--acc)); height: 100%; }
+.hb-draw { background: var(--ink-3); opacity: 0.45; height: 100%; }
+.hb-away { background: var(--away-c, #94a3b8); height: 100%; }
+
 .h2h-row { display: grid; grid-template-columns: 100px 1fr auto; align-items: center; gap: 14px; padding: 14px 8px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 13.5px; transition: background 0.15s ease; }
 .h2h-row:hover { background: var(--tint); }
 .h2h-teams { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

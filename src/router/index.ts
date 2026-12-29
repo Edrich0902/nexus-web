@@ -164,7 +164,7 @@ const routes: RouteRecordRaw[] = [
     meta: handleMeta(true, true, 'Team'),
   },
   {
-    path: '/sports/:sport(following|football|tennis|rugby|golf|darts|field-hockey)',
+    path: '/sports/:sport(following|football|tennis|rugby|golf|darts|field-hockey|cricket)',
     name: 'sports-sport',
     component: () => import('@routes/sports/SportView.vue'),
     meta: handleMeta(true, true, 'Sports'),

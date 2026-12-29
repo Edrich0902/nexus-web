@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import type { SportsStandingBlock } from '@/types/sports/sports'
-import { tableRows } from './sports'
+import { tableRows, zoneClass } from './sports'
 
 /** A league table as hairline rows with recent form. */
 const props = defineProps<{
@@ -33,7 +33,7 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
         <span role="columnheader" class="n">GD</span>
         <span role="columnheader" class="n">Pts</span>
       </div>
-      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="{ top4: idx < 4, leader: idx === 0 }" role="row" :title="row.note || undefined">
+      <div v-for="(row, idx) in rows" :key="`${row.rank}-${row.team}`" class="r body" :class="[zoneClass(Number(row.rank), rows.length, row.note, block.league), { leader: idx === 0 }]" role="row" :title="row.note || undefined">
         <span class="rank" role="cell">{{ row.rank }}</span>
         <span class="club" role="cell">
           <NexusTeamBadge :src="row.badge" :label="row.team" :size="22" />
@@ -51,6 +51,16 @@ const FORM: Record<string, string> = { W: 'var(--ok)', D: 'var(--ink-3)', L: 'va
 </template>
 
 <style scoped>
+.table {
+  display: block;
+  width: 100%;
+}
+
+.grid {
+  display: block;
+  width: 100%;
+}
+
 header {
   display: flex;
   align-items: baseline;
@@ -75,17 +85,21 @@ h3 {
 
 .r {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 76px 32px 40px 40px;
-  gap: 10px;
+  grid-template-columns: 32px minmax(0, 1fr) 110px 48px 56px 56px;
+  gap: 16px;
   align-items: center;
-  padding: 10px 6px;
+  padding: 12px 10px;
   border-top: 1px solid var(--line);
   font-size: 14px;
   transition: background 0.15s ease;
 }
 .r.body:hover { background: var(--tint); }
 .r.leader { background: color-mix(in srgb, var(--acc) 7%, transparent); }
-.r.top4 .rank { box-shadow: inset 3px 0 0 var(--acc); padding-left: 6px; color: var(--ink); font-weight: 700; }
+.r.z-cl { box-shadow: inset 3px 0 0 var(--acc); }
+.r.z-el { box-shadow: inset 3px 0 0 #f59e0b; }
+.r.z-conf { box-shadow: inset 3px 0 0 #3b82f6; }
+.r.z-rel { box-shadow: inset 3px 0 0 #ef4444; }
+.r.z-cl .rank, .r.z-el .rank, .r.z-conf .rank, .r.z-rel .rank { color: var(--ink); font-weight: 700; }
 .tbl-link { color: inherit; text-decoration: none; }
 .tbl-link:hover { color: var(--acc); }
 

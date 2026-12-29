@@ -1,10 +1,24 @@
 import http from '@lib/http'
 import type {
   EventDetailPayload,
+  HubEvent,
   LeagueDetailPayload,
+  SportsNewsItem,
   SportsSearchPayload,
   TeamDetailPayload,
 } from '@/types/sports/hubs'
+
+export interface FollowingFeedPayload {
+  live: HubEvent[]
+  upcoming: HubEvent[]
+  recent: HubEvent[]
+  news?: SportsNewsItem[]
+}
+
+export async function fetchFollowingFeed(): Promise<FollowingFeedPayload> {
+  const { data } = await http.get<{ data: FollowingFeedPayload }>('/api/v1/sports/following/feed')
+  return data.data
+}
 
 export async function fetchEventDetail(id: number): Promise<EventDetailPayload> {
   const { data } = await http.get<{ data: EventDetailPayload }>(`/api/v1/sports/events/${id}/detail`)

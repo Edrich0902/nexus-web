@@ -78,3 +78,27 @@ export function tableRows(block: SportsStandingBlock, limit = 20): TableRow[] {
     note: typeof row.strDescription === 'string' ? row.strDescription : '',
   }))
 }
+
+export function zoneClass(rank: number, total: number, note?: string | null, leagueName?: string | null): string {
+  const n = (note ?? '').toLowerCase()
+  if (n.includes('relegation')) return 'z-rel'
+  if (n.includes('conference')) return 'z-conf'
+  if (n.includes('europa')) return 'z-el'
+  if (n.includes('champions') || n.includes('promotion') || n.includes('playoff')) return 'z-cl'
+
+  const league = (leagueName ?? '').toLowerCase()
+  const isTopFlight = /premier league|la liga|bundesliga|serie a|ligue 1/.test(league)
+  if (isTopFlight) {
+    if (rank <= 4) return 'z-cl'
+    if (rank === 5) return 'z-el'
+    if (rank === 6) return 'z-conf'
+    if (total >= 16 && rank >= total - 2) return 'z-rel'
+  }
+  return ''
+}
+
+export function safeHttpUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null
+}

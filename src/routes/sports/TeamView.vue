@@ -3,12 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchTeamDetail } from '@services/sports/hubs.service'
 import type { TeamDetailPayload } from '@/types/sports/hubs'
+import { safeHttpUrl } from './sports'
 
 const route = useRoute()
 const detail = ref<TeamDetailPayload | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
-const tab = ref<'fixtures' | 'results' | 'roster' | 'stats' | 'about'>('fixtures')
+const tab = ref<'fixtures' | 'results' | 'roster' | 'stats' | 'news' | 'about'>('fixtures')
 const teamAccent = ref('#4fc3b4')
 
 const profile = computed(() => detail.value?.profile ?? null)
@@ -202,12 +203,22 @@ watch(
         </div>
       </section>
 
+      <section v-if="detail?.season_splits" class="splits-strip">
+        <div class="sp-cell"><small>RECORD</small><b class="mono">{{ detail.season_splits.wins }}W–{{ detail.season_splits.draws }}D–{{ detail.season_splits.losses }}L</b></div>
+        <div class="sp-cell"><small>HOME</small><b class="mono">{{ detail.season_splits.home.wins }}-{{ detail.season_splits.home.draws }}-{{ detail.season_splits.home.losses }}</b></div>
+        <div class="sp-cell"><small>AWAY</small><b class="mono">{{ detail.season_splits.away.wins }}-{{ detail.season_splits.away.draws }}-{{ detail.season_splits.away.losses }}</b></div>
+        <div class="sp-cell"><small>AVG FOR / AG</small><b class="mono">{{ detail.season_splits.avg_gf }} / {{ detail.season_splits.avg_ga }}</b></div>
+        <div class="sp-cell"><small>CLEAN SHEETS</small><b class="mono">{{ detail.season_splits.clean_sheets }}</b></div>
+        <div v-if="detail.season_splits.streak" class="sp-cell"><small>STREAK</small><b class="mono acc">{{ detail.season_splits.streak }}</b></div>
+      </section>
+
       <!-- Clean Tabs (zero bracketed numbers!) -->
       <nav class="open-tabs" aria-label="Team sections">
         <button v-if="detail?.player_stats?.length" type="button" :class="{ active: tab === 'stats' }" @click="tab = 'stats'">Stats</button>
         <button type="button" :class="{ active: tab === 'fixtures' }" @click="tab = 'fixtures'">Fixtures</button>
         <button type="button" :class="{ active: tab === 'results' }" @click="tab = 'results'">Results</button>
         <button v-if="detail?.roster.length" type="button" :class="{ active: tab === 'roster' }" @click="tab = 'roster'">Squad</button>
+        <button v-if="detail?.news?.length" type="button" :class="{ active: tab === 'news' }" @click="tab = 'news'">News</button>
         <button type="button" :class="{ active: tab === 'about' }" @click="tab = 'about'">About</button>
       </nav>
 
@@ -311,6 +322,25 @@ watch(
           </div>
         </div>
 
+        <div v-else-if="tab === 'news'" key="news" class="news-block" style="margin-top: 0">
+          <component
+            :is="safeHttpUrl(n.url) ? 'a' : 'div'"
+            v-for="(n, ni) in detail?.news"
+            :key="ni"
+            :href="safeHttpUrl(n.url) ?? undefined"
+            :target="safeHttpUrl(n.url) ? '_blank' : undefined"
+            :rel="safeHttpUrl(n.url) ? 'noopener noreferrer' : undefined"
+            class="news-row"
+          >
+            <img v-if="n.image_url" :src="n.image_url" alt="" class="news-thumb" />
+            <div class="news-copy">
+              <strong>{{ n.headline }}</strong>
+              <small v-if="n.description">{{ n.description }}</small>
+            </div>
+            <span class="news-src mono">{{ n.source }}</span>
+          </component>
+        </div>
+
         <div v-else key="about" class="about-editorial">
           <p v-if="profile.description" class="bio-text">{{ profile.description }}</p>
           <p v-else class="empty-line">No club biography available yet.</p>
@@ -332,6 +362,28 @@ watch(
 
 <style scoped>
 .team-page { display: flex; flex-direction: column; gap: 22px; padding-bottom: 60px; }
+.splits-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.sp-cell { display: flex; flex-direction: column; gap: 2px; }
+.sp-cell small { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; color: var(--ink-3); }
+.sp-cell b { font-size: 14px; font-weight: 700; color: var(--ink); }
+.sp-cell b.acc { color: var(--t-acc); }
+.news-block { margin-top: 24px; display: flex; flex-direction: column; }
+.news-head { font-family: var(--font-mono); font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--t-acc); margin-bottom: 8px; }
+.news-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.news-row:hover strong { color: var(--t-acc); }
+.news-thumb { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.news-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.news-copy strong { font-size: 13.5px; font-weight: 600; }
+.news-copy small { font-size: 12px; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.news-src { font-size: 10px; color: var(--ink-3); flex-shrink: 0; }
+
 .back-link { font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
 .back-link:hover { color: var(--t-acc); }
 .state-box { min-height: 36vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--ink-3); }

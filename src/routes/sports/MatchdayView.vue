@@ -383,6 +383,27 @@ watch(focusedId, (id) => {
   }
 })
 
+const baseTitle = typeof document !== 'undefined' ? document.title : 'Matchday · Nexus'
+
+watch(
+  [focusedEvent, () => live.value.length],
+  ([ev, liveCount]) => {
+    if (typeof document === 'undefined') return
+    if (ev && ev.home_team && ev.away_team) {
+      const h = ev.home_team.slice(0, 3).toUpperCase()
+      const a = ev.away_team.slice(0, 3).toUpperCase()
+      const score = ev.home_score != null && ev.away_score != null ? `${ev.home_score}–${ev.away_score}` : 'vs'
+      const clock = ev.live_clock ? ` · ${ev.live_clock}` : ''
+      document.title = `${h} ${score} ${a}${clock} · Nexus`
+    } else if (liveCount > 0) {
+      document.title = `(${liveCount} LIVE) Matchday · Nexus`
+    } else {
+      document.title = baseTitle
+    }
+  },
+  { immediate: true, deep: true },
+)
+
 onMounted(() => {
   void loadOverview()
   overviewTimer = setInterval(() => {
@@ -397,6 +418,7 @@ onBeforeUnmount(() => {
   if (overviewTimer) clearInterval(overviewTimer)
   if (clockTimer) clearInterval(clockTimer)
   stopStatsPolling()
+  if (typeof document !== 'undefined') document.title = baseTitle
 })
 </script>
 

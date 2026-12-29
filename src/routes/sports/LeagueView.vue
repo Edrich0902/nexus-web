@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { fetchLeagueDetail } from '@services/sports/hubs.service'
 import type { LeagueDetailPayload } from '@/types/sports/hubs'
+import { zoneClass } from './sports'
 
 const route = useRoute()
 const detail = ref<LeagueDetailPayload | null>(null)
@@ -16,6 +17,8 @@ function abbr(name: string | null | undefined): string {
   if (!name) return '—'
   return name.slice(0, 3).toUpperCase()
 }
+
+const standingTotal = computed(() => detail.value?.standings.length ?? 0)
 
 function fmtDate(iso: string | null): string {
   if (!iso) return 'TBD'
@@ -110,7 +113,7 @@ watch(
               <tr
                 v-for="(r, idx) in detail.standings"
                 :key="r.team"
-                :class="{ top4: idx < 4, leader: idx === 0, live: r.is_live }"
+                :class="[zoneClass(r.rank, standingTotal, (r as { description?: string }).description, detail?.league.name), { leader: idx === 0, live: r.is_live }]"
               >
                 <td class="mono muted rank-cell">{{ r.rank }}</td>
                 <td class="left">
@@ -211,7 +214,10 @@ watch(
 .mini-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-3); padding: 8px 10px 12px; border-bottom: 1px solid var(--line); text-align: center; }
 .mini-table td { padding: 13px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); text-align: center; color: var(--ink-2); transition: background 0.16s ease; }
 .mini-table tbody tr:hover td { background: var(--tint); }
-.mini-table tbody tr.top4 td.rank-cell { box-shadow: inset 3px 0 0 var(--acc); color: var(--ink); font-weight: 700; }
+.mini-table tbody tr.z-cl td.rank-cell { box-shadow: inset 3px 0 0 var(--acc); color: var(--ink); font-weight: 700; }
+.mini-table tbody tr.z-el td.rank-cell { box-shadow: inset 3px 0 0 #f59e0b; color: var(--ink); font-weight: 700; }
+.mini-table tbody tr.z-conf td.rank-cell { box-shadow: inset 3px 0 0 #3b82f6; color: var(--ink); font-weight: 700; }
+.mini-table tbody tr.z-rel td.rank-cell { box-shadow: inset 3px 0 0 #ef4444; color: var(--ink); font-weight: 700; }
 .mini-table tbody tr.leader td { background: color-mix(in srgb, var(--acc) 7%, transparent); }
 .mini-table tbody tr.live td { background: color-mix(in srgb, var(--acc) 10%, transparent); }
 .mini-table .left { text-align: left; }
