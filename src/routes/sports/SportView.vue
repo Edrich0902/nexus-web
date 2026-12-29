@@ -656,7 +656,10 @@ const fields = computed<CollectionField[]>(() => {
         <NxSectionHeader title="Coming up" />
         <template v-if="groupByLeague">
           <div v-for="g in upcomingGroups" :key="g.league" class="league-group">
-            <div class="sd-label">{{ g.league }}</div>
+            <div class="sd-label lg-head">
+              <NexusTeamBadge :src="leagues.find((l) => l.name === g.league)?.badge_url ?? g.events[0]?.league_badge_url ?? null" :label="g.league" :size="16" />
+              <span>{{ g.league }}</span>
+            </div>
             <div class="rows">
               <SportsEventRow v-for="e in g.events" :key="e.id" :event="e" />
             </div>
@@ -675,7 +678,10 @@ const fields = computed<CollectionField[]>(() => {
         <NxSectionHeader title="Results" />
         <template v-if="recent.length && groupByLeague">
           <div v-for="g in recentGroups" :key="g.league" class="league-group">
-            <div class="sd-label">{{ g.league }}</div>
+            <div class="sd-label lg-head">
+              <NexusTeamBadge :src="leagues.find((l) => l.name === g.league)?.badge_url ?? g.events[0]?.league_badge_url ?? null" :label="g.league" :size="16" />
+              <span>{{ g.league }}</span>
+            </div>
             <div class="rows">
               <SportsEventRow v-for="e in g.events" :key="e.id" :event="e" />
             </div>
@@ -951,6 +957,11 @@ const fields = computed<CollectionField[]>(() => {
   border-color: var(--acc);
   background: color-mix(in srgb, var(--acc) 16%, transparent);
   color: var(--acc);
+}
+.lg-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 .league-group + .league-group {
   margin-top: 14px;
