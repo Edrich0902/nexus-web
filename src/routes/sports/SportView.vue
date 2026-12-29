@@ -13,7 +13,7 @@ import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
 import { fetchFollowingFeed, searchSports } from '@services/sports/hubs.service'
-import type { SportsSearchPayload } from '@/types/sports/hubs'
+import type { SportsNewsItem, SportsSearchPayload } from '@/types/sports/hubs'
 import { useSportsStore } from '@stores/sports/sports.store'
 import { SPORT_LABELS, type SportsEventSummary, type SportsSlug } from '@/types/sports/sports'
 import SportsEventRow from './SportsEventRow.vue'
@@ -173,6 +173,7 @@ const favLeagues = computed(() => sports.favorites.filter((f) => f.kind === 'lea
 const followingLoading = ref(false)
 const followingUpcoming = ref<SportsEventSummary[]>([])
 const followingRecent = ref<SportsEventSummary[]>([])
+const followingNews = ref<SportsNewsItem[]>([])
 let followingReqId = 0
 
 async function loadFollowingFeed(): Promise<void> {
@@ -183,10 +184,12 @@ async function loadFollowingFeed(): Promise<void> {
     if (reqId !== followingReqId) return
     followingUpcoming.value = [...(feed.live ?? []), ...(feed.upcoming ?? [])].slice(0, 25) as unknown as SportsEventSummary[]
     followingRecent.value = (feed.recent ?? []).slice(0, 25) as unknown as SportsEventSummary[]
+    followingNews.value = feed.news ?? []
   } catch {
     if (reqId === followingReqId) {
       followingUpcoming.value = []
       followingRecent.value = []
+      followingNews.value = []
     }
   } finally {
     if (reqId === followingReqId) followingLoading.value = false
@@ -570,7 +573,27 @@ const fields = computed<CollectionField[]>(() => {
                 <SportsEventRow v-for="e in followingRecent" :key="e.id" :event="e" />
               </div>
             </section>
-            <div v-if="!followingUpcoming.length && !followingRecent.length" class="sd-muted">
+            <section v-if="followingNews.length">
+              <NxSectionHeader title="Latest news" />
+              <div class="f-news-list">
+                <a
+                  v-for="(n, ni) in followingNews"
+                  :key="ni"
+                  :href="n.url || '#'"
+                  target="_blank"
+                  rel="noopener"
+                  class="f-news-row"
+                >
+                  <img v-if="n.image_url" :src="n.image_url" alt="" class="f-news-thumb" />
+                  <div class="f-news-copy">
+                    <strong>{{ n.headline }}</strong>
+                    <small v-if="n.description">{{ n.description }}</small>
+                  </div>
+                  <span class="f-news-src">{{ n.source }}</span>
+                </a>
+              </div>
+            </section>
+            <div v-if="!followingUpcoming.length && !followingRecent.length && !followingNews.length" class="sd-muted">
               No upcoming fixtures or recent results for your followed teams yet.
             </div>
           </template>
@@ -846,6 +869,14 @@ const fields = computed<CollectionField[]>(() => {
   color: var(--acc);
 }
 .following-panel { display: flex; flex-direction: column; gap: 18px; }
+.f-news-list { display: flex; flex-direction: column; }
+.f-news-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.f-news-row:hover strong { color: var(--acc); }
+.f-news-thumb { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.f-news-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.f-news-copy strong { font-size: 13.5px; font-weight: 600; }
+.f-news-copy small { font-size: 12px; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.f-news-src { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); flex-shrink: 0; }
 
 .filter-input,
 .filter-select {

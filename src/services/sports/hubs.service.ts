@@ -3,6 +3,7 @@ import type {
   EventDetailPayload,
   HubEvent,
   LeagueDetailPayload,
+  SportsNewsItem,
   SportsSearchPayload,
   TeamDetailPayload,
 } from '@/types/sports/hubs'
@@ -11,6 +12,7 @@ export interface FollowingFeedPayload {
   live: HubEvent[]
   upcoming: HubEvent[]
   recent: HubEvent[]
+  news?: SportsNewsItem[]
 }
 
 export async function fetchFollowingFeed(): Promise<FollowingFeedPayload> {

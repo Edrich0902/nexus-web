@@ -8,7 +8,7 @@ const route = useRoute()
 const detail = ref<TeamDetailPayload | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
-const tab = ref<'fixtures' | 'results' | 'roster' | 'stats' | 'about'>('fixtures')
+const tab = ref<'fixtures' | 'results' | 'roster' | 'stats' | 'news' | 'about'>('fixtures')
 const teamAccent = ref('#4fc3b4')
 
 const profile = computed(() => detail.value?.profile ?? null)
@@ -217,6 +217,7 @@ watch(
         <button type="button" :class="{ active: tab === 'fixtures' }" @click="tab = 'fixtures'">Fixtures</button>
         <button type="button" :class="{ active: tab === 'results' }" @click="tab = 'results'">Results</button>
         <button v-if="detail?.roster.length" type="button" :class="{ active: tab === 'roster' }" @click="tab = 'roster'">Squad</button>
+        <button v-if="detail?.news?.length" type="button" :class="{ active: tab === 'news' }" @click="tab = 'news'">News</button>
         <button type="button" :class="{ active: tab === 'about' }" @click="tab = 'about'">About</button>
       </nav>
 
@@ -320,6 +321,24 @@ watch(
           </div>
         </div>
 
+        <div v-else-if="tab === 'news'" key="news" class="news-block" style="margin-top: 0">
+          <a
+            v-for="(n, ni) in detail?.news"
+            :key="ni"
+            :href="n.url || '#'"
+            target="_blank"
+            rel="noopener"
+            class="news-row"
+          >
+            <img v-if="n.image_url" :src="n.image_url" alt="" class="news-thumb" />
+            <div class="news-copy">
+              <strong>{{ n.headline }}</strong>
+              <small v-if="n.description">{{ n.description }}</small>
+            </div>
+            <span class="news-src mono">{{ n.source }}</span>
+          </a>
+        </div>
+
         <div v-else key="about" class="about-editorial">
           <p v-if="profile.description" class="bio-text">{{ profile.description }}</p>
           <p v-else class="empty-line">No club biography available yet.</p>
@@ -332,25 +351,6 @@ watch(
           >
             Official website →
           </a>
-
-          <div v-if="detail?.news?.length" class="news-block">
-            <div class="news-head">Latest news</div>
-            <a
-              v-for="(n, ni) in detail.news"
-              :key="ni"
-              :href="n.url || '#'"
-              target="_blank"
-              rel="noopener"
-              class="news-row"
-            >
-              <img v-if="n.image_url" :src="n.image_url" alt="" class="news-thumb" />
-              <div class="news-copy">
-                <strong>{{ n.headline }}</strong>
-                <small v-if="n.description">{{ n.description }}</small>
-              </div>
-              <span class="news-src mono">{{ n.source }}</span>
-            </a>
-          </div>
         </div>
         </Transition>
       </section>
