@@ -12,7 +12,7 @@ import NexusSportIcon from '@components/nexus-sport-icon/NexusSportIcon.vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
-import http from '@lib/http'
+import * as sportsService from '@services/sports.service'
 import { searchSports } from '@services/sports/hubs.service'
 import type { SportsSearchPayload } from '@/types/sports/hubs'
 import { useSportsStore } from '@stores/sports/sports.store'
@@ -174,12 +174,15 @@ const favLeagues = computed(() => sports.favorites.filter((f) => f.kind === 'lea
 const followingLoading = ref(false)
 const followingUpcoming = ref<SportsEventSummary[]>([])
 const followingRecent = ref<SportsEventSummary[]>([])
+let followingReqId = 0
 
 async function loadFollowingFeed(): Promise<void> {
+  const reqId = ++followingReqId
   const favs = sports.favorites
   if (!favs.length) {
     followingUpcoming.value = []
     followingRecent.value = []
+    followingLoading.value = false
     return
   }
   const uniqueSports = [...new Set(favs.map((f) => f.sport_slug).filter(Boolean))]
@@ -194,18 +197,19 @@ async function loadFollowingFeed(): Promise<void> {
     const payloads = await Promise.all(
       uniqueSports.map(async (s) => {
         try {
-          const { data } = await http.get<{ upcoming?: SportsEventSummary[]; recent?: SportsEventSummary[] }>(`/api/v1/sports/${s}`)
-          return data
+          return await sportsService.getSportOverview(s)
         } catch {
-          return { upcoming: [], recent: [] }
+          return null
         }
       }),
     )
+    if (reqId !== followingReqId) return
     const seenUp = new Set<number>()
     const seenRec = new Set<number>()
     const up: SportsEventSummary[] = []
     const rec: SportsEventSummary[] = []
     for (const p of payloads) {
+      if (!p) continue
       for (const e of p.upcoming ?? []) {
         if (matchesFav(e) && !seenUp.has(e.id)) {
           seenUp.add(e.id)
@@ -224,7 +228,7 @@ async function loadFollowingFeed(): Promise<void> {
     followingUpcoming.value = up.slice(0, 20)
     followingRecent.value = rec.slice(0, 20)
   } finally {
-    followingLoading.value = false
+    if (reqId === followingReqId) followingLoading.value = false
   }
 }
 
@@ -245,8 +249,26 @@ const live = computed(() => {
     return true
   })
 })
-const upcoming = computed(() => allUpcoming.value.filter((e) => !e.is_live && matchesFilters(e)))
-const recent = computed(() => allRecent.value.filter((e) => !e.is_live && matchesFilters(e)))
+const upcoming = computed(() =>
+  statusFilter.value === 'results' ? [] : allUpcoming.value.filter((e) => !e.is_live && matchesFilters(e)),
+)
+const recent = computed(() =>
+  statusFilter.value === 'upcoming' ? [] : allRecent.value.filter((e) => !e.is_live && matchesFilters(e)),
+)
+
+function groupEvents(list: SportsEventSummary[]): Array<{ league: string; events: SportsEventSummary[] }> {
+  const map = new Map<string, SportsEventSummary[]>()
+  for (const e of list) {
+    const k = e.league_name ?? 'Other'
+    const bucket = map.get(k)
+    if (bucket) bucket.push(e)
+    else map.set(k, [e])
+  }
+  return [...map.entries()].map(([league, events]) => ({ league, events }))
+}
+
+const upcomingGroups = computed(() => groupEvents(upcoming.value))
+const recentGroups = computed(() => groupEvents(recent.value))
 const majors = computed(() => (overview.value?.majors ?? []).filter(matchesFilters))
 const leagues = computed(() => overview.value?.leagues ?? [])
 const tables = computed(() => (overview.value?.standings ?? []).filter((b) => b.rows?.length))
@@ -608,16 +630,32 @@ const fields = computed<CollectionField[]>(() => {
         </div>
       </section>
 
-      <section v-if="upcoming.length">
+      <section v-if="statusFilter !== 'results' && upcoming.length">
         <NxSectionHeader title="Coming up" />
-        <div class="rows">
+        <template v-if="groupByLeague">
+          <div v-for="g in upcomingGroups" :key="g.league" class="league-group">
+            <div class="sd-label">{{ g.league }}</div>
+            <div class="rows">
+              <SportsEventRow v-for="e in g.events" :key="e.id" :event="e" />
+            </div>
+          </div>
+        </template>
+        <div v-else class="rows">
           <SportsEventRow v-for="e in upcoming" :key="e.id" :event="e" />
         </div>
       </section>
 
-      <section>
+      <section v-if="statusFilter !== 'upcoming'">
         <NxSectionHeader title="Results" />
-        <div v-if="recent.length" class="rows">
+        <template v-if="recent.length && groupByLeague">
+          <div v-for="g in recentGroups" :key="g.league" class="league-group">
+            <div class="sd-label">{{ g.league }}</div>
+            <div class="rows">
+              <SportsEventRow v-for="e in g.events" :key="e.id" :event="e" />
+            </div>
+          </div>
+        </template>
+        <div v-else-if="recent.length" class="rows">
           <SportsEventRow v-for="e in recent" :key="e.id" :event="e" />
         </div>
         <p v-else class="nx-muted">No results cached yet.</p>
@@ -805,7 +843,7 @@ const fields = computed<CollectionField[]>(() => {
   right: 0;
   top: calc(100% + 6px);
   z-index: 25;
-  width: 290px;
+  width: min(290px, calc(100vw - 32px));
   padding: 14px;
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -815,6 +853,9 @@ const fields = computed<CollectionField[]>(() => {
   flex-direction: column;
   gap: 12px;
   transform-origin: top right;
+}
+.league-group + .league-group {
+  margin-top: 14px;
 }
 .filter-pop-enter-active {
   transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -964,6 +1005,11 @@ const fields = computed<CollectionField[]>(() => {
 @media (max-width: 640px) {
   .blocks {
     gap: 32px;
+  }
+  .filter-pop {
+    left: 0;
+    right: auto;
+    transform-origin: top left;
   }
 }
 </style>
