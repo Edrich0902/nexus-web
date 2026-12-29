@@ -27,14 +27,54 @@ export interface TennisSetRow {
   sets: string[]
 }
 
+export interface H2HSummary {
+  played: number
+  home_wins: number
+  draws: number
+  away_wins: number
+  avg_goals: number
+}
+
+export interface TeamSplitRecord {
+  played: number
+  wins: number
+  draws: number
+  losses: number
+}
+
+export interface TeamSplits extends TeamSplitRecord {
+  gf: number
+  ga: number
+  avg_gf: number
+  avg_ga: number
+  clean_sheets: number
+  streak: string | null
+  home: TeamSplitRecord
+  away: TeamSplitRecord
+}
+
+export interface SportsNewsItem {
+  headline: string
+  description: string | null
+  url: string | null
+  image_url: string | null
+  published_at: string | null
+  source: string
+}
+
 export interface EventDetailPayload {
   event: HubEvent
   mode: 'match' | 'tournament'
   live: MatchdayEventStats
   h2h: HubEvent[]
+  h2h_summary?: H2HSummary | null
   form: {
     home: TeamFormItem[]
     away: TeamFormItem[]
+  }
+  splits?: {
+    home: TeamSplits | null
+    away: TeamSplits | null
   }
   standings: MatchdayLiveTable | null
   leaderboard: GolfLeaderboardRow[]
@@ -118,6 +158,8 @@ export interface TeamDetailPayload {
   }
   standings: TeamStandingItem[]
   form: TeamFormItem[]
+  season_splits?: TeamSplits | null
+  news?: SportsNewsItem[]
   upcoming: HubEvent[]
   results: HubEvent[]
   roster: TeamRosterPlayer[]

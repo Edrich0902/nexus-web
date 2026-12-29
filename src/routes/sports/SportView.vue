@@ -12,8 +12,7 @@ import NexusSportIcon from '@components/nexus-sport-icon/NexusSportIcon.vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
-import * as sportsService from '@services/sports.service'
-import { searchSports } from '@services/sports/hubs.service'
+import { fetchFollowingFeed, searchSports } from '@services/sports/hubs.service'
 import type { SportsSearchPayload } from '@/types/sports/hubs'
 import { useSportsStore } from '@stores/sports/sports.store'
 import { SPORT_LABELS, type SportsEventSummary, type SportsSlug } from '@/types/sports/sports'
@@ -178,55 +177,17 @@ let followingReqId = 0
 
 async function loadFollowingFeed(): Promise<void> {
   const reqId = ++followingReqId
-  const favs = sports.favorites
-  if (!favs.length) {
-    followingUpcoming.value = []
-    followingRecent.value = []
-    followingLoading.value = false
-    return
-  }
-  const uniqueSports = [...new Set(favs.map((f) => f.sport_slug).filter(Boolean))]
-  const favNames = new Set(favs.map((f) => f.name.toLowerCase()))
-  const matchesFav = (e: SportsEventSummary) =>
-    favNames.has((e.home_team ?? '').toLowerCase()) ||
-    favNames.has((e.away_team ?? '').toLowerCase()) ||
-    favNames.has((e.league_name ?? '').toLowerCase())
-
   followingLoading.value = true
   try {
-    const payloads = await Promise.all(
-      uniqueSports.map(async (s) => {
-        try {
-          return await sportsService.getSportOverview(s)
-        } catch {
-          return null
-        }
-      }),
-    )
+    const feed = await fetchFollowingFeed()
     if (reqId !== followingReqId) return
-    const seenUp = new Set<number>()
-    const seenRec = new Set<number>()
-    const up: SportsEventSummary[] = []
-    const rec: SportsEventSummary[] = []
-    for (const p of payloads) {
-      if (!p) continue
-      for (const e of p.upcoming ?? []) {
-        if (matchesFav(e) && !seenUp.has(e.id)) {
-          seenUp.add(e.id)
-          up.push(e)
-        }
-      }
-      for (const e of p.recent ?? []) {
-        if (matchesFav(e) && !seenRec.has(e.id)) {
-          seenRec.add(e.id)
-          rec.push(e)
-        }
-      }
+    followingUpcoming.value = [...(feed.live ?? []), ...(feed.upcoming ?? [])].slice(0, 25) as unknown as SportsEventSummary[]
+    followingRecent.value = (feed.recent ?? []).slice(0, 25) as unknown as SportsEventSummary[]
+  } catch {
+    if (reqId === followingReqId) {
+      followingUpcoming.value = []
+      followingRecent.value = []
     }
-    up.sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''))
-    rec.sort((a, b) => (b.starts_at ?? '').localeCompare(a.starts_at ?? ''))
-    followingUpcoming.value = up.slice(0, 20)
-    followingRecent.value = rec.slice(0, 20)
   } finally {
     if (reqId === followingReqId) followingLoading.value = false
   }
