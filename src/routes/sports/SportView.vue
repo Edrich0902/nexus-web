@@ -12,10 +12,11 @@ import NexusSportIcon from '@components/nexus-sport-icon/NexusSportIcon.vue'
 import NexusTeamBadge from '@components/nexus-team-badge/NexusTeamBadge.vue'
 import CollectionFields from '@routes/collections/CollectionFields.vue'
 import { plural, type CollectionField } from '@routes/collections/collectionFields'
+import http from '@lib/http'
 import { searchSports } from '@services/sports/hubs.service'
 import type { SportsSearchPayload } from '@/types/sports/hubs'
 import { useSportsStore } from '@stores/sports/sports.store'
-import { SPORT_LABELS, type SportsSlug } from '@/types/sports/sports'
+import { SPORT_LABELS, type SportsEventSummary, type SportsSlug } from '@/types/sports/sports'
 import SportsEventRow from './SportsEventRow.vue'
 import SportsTable from './SportsTable.vue'
 import {
@@ -159,6 +160,70 @@ function matchesFilters(e: { league_name: string | null; home_team: string | nul
 
 const favTeams = computed(() => sports.favorites.filter((f) => f.kind === 'team'))
 const favLeagues = computed(() => sports.favorites.filter((f) => f.kind === 'league'))
+
+const followingLoading = ref(false)
+const followingUpcoming = ref<SportsEventSummary[]>([])
+const followingRecent = ref<SportsEventSummary[]>([])
+
+async function loadFollowingFeed(): Promise<void> {
+  const favs = sports.favorites
+  if (!favs.length) {
+    followingUpcoming.value = []
+    followingRecent.value = []
+    return
+  }
+  const uniqueSports = [...new Set(favs.map((f) => f.sport_slug).filter(Boolean))]
+  const favNames = new Set(favs.map((f) => f.name.toLowerCase()))
+  const matchesFav = (e: SportsEventSummary) =>
+    favNames.has((e.home_team ?? '').toLowerCase()) ||
+    favNames.has((e.away_team ?? '').toLowerCase()) ||
+    favNames.has((e.league_name ?? '').toLowerCase())
+
+  followingLoading.value = true
+  try {
+    const payloads = await Promise.all(
+      uniqueSports.map(async (s) => {
+        try {
+          const { data } = await http.get<{ upcoming?: SportsEventSummary[]; recent?: SportsEventSummary[] }>(`/api/v1/sports/${s}`)
+          return data
+        } catch {
+          return { upcoming: [], recent: [] }
+        }
+      }),
+    )
+    const seenUp = new Set<number>()
+    const seenRec = new Set<number>()
+    const up: SportsEventSummary[] = []
+    const rec: SportsEventSummary[] = []
+    for (const p of payloads) {
+      for (const e of p.upcoming ?? []) {
+        if (matchesFav(e) && !seenUp.has(e.id)) {
+          seenUp.add(e.id)
+          up.push(e)
+        }
+      }
+      for (const e of p.recent ?? []) {
+        if (matchesFav(e) && !seenRec.has(e.id)) {
+          seenRec.add(e.id)
+          rec.push(e)
+        }
+      }
+    }
+    up.sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''))
+    rec.sort((a, b) => (b.starts_at ?? '').localeCompare(a.starts_at ?? ''))
+    followingUpcoming.value = up.slice(0, 20)
+    followingRecent.value = rec.slice(0, 20)
+  } finally {
+    followingLoading.value = false
+  }
+}
+
+watch(
+  [showFollowing, () => sports.favorites.length],
+  ([open]) => {
+    if (open) void loadFollowingFeed()
+  },
+)
 
 const allUpcoming = computed(() => overview.value?.upcoming ?? [])
 const allRecent = computed(() => overview.value?.recent ?? [])
@@ -459,6 +524,26 @@ const fields = computed<CollectionField[]>(() => {
               </RouterLink>
             </li>
           </ul>
+        </template>
+        <template v-if="favTeams.length || favLeagues.length">
+          <div v-if="followingLoading" class="sd-muted">Loading your feed…</div>
+          <template v-else>
+            <section v-if="followingUpcoming.length">
+              <NxSectionHeader title="Your upcoming" />
+              <div class="rows">
+                <SportsEventRow v-for="e in followingUpcoming" :key="e.id" :event="e" />
+              </div>
+            </section>
+            <section v-if="followingRecent.length">
+              <NxSectionHeader title="Your recent results" />
+              <div class="rows">
+                <SportsEventRow v-for="e in followingRecent" :key="e.id" :event="e" />
+              </div>
+            </section>
+            <div v-if="!followingUpcoming.length && !followingRecent.length" class="sd-muted">
+              No upcoming fixtures or recent results for your followed teams yet.
+            </div>
+          </template>
         </template>
         <NxEmptyState
           v-if="!favTeams.length && !favLeagues.length"
